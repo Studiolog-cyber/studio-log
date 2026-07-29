@@ -2,11 +2,20 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
 <title>Studio Log — Suivi de production</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<meta name="description" content="Suivi de production musicale : projets, titres, étapes et pistes.">
+
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15161b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Studio Log">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+<link rel="stylesheet" href="fonts.css">
 <style>
   :root{
     --bg:#15161b;
@@ -284,11 +293,46 @@
 
   .loading{text-align:center;color:var(--text-faint);font-family:var(--font-mono);font-size:12px;padding:40px 0;}
   .footer-note{text-align:center;color:var(--text-faint);font-size:11px;margin-top:30px;}
+
+  /* ---- PWA : zones sûres (encoche) en mode installé ---- */
+  #app{
+    padding-left:max(16px, env(safe-area-inset-left));
+    padding-right:max(16px, env(safe-area-inset-right));
+    padding-top:max(20px, env(safe-area-inset-top));
+    padding-bottom:max(80px, calc(env(safe-area-inset-bottom) + 80px));
+  }
+
+  /* ---- PWA : bandeaux installation / mise à jour ---- */
+  .pwa-bar{
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:max(16px, calc(env(safe-area-inset-bottom) + 12px));
+    z-index:50;display:none;align-items:center;gap:10px;
+    background:var(--surface-2);border:1px solid var(--border);
+    border-radius:999px;padding:9px 10px 9px 16px;
+    box-shadow:0 6px 24px rgba(0,0,0,0.45);
+    font-size:13px;max-width:calc(100vw - 32px);
+  }
+  .pwa-bar.show{display:flex;}
+  .pwa-bar span{color:var(--text-dim);}
+  .pwa-bar .btn-sm{white-space:nowrap;}
+  .pwa-close{background:transparent;border:none;color:var(--text-faint);font-size:16px;
+    line-height:1;padding:4px 6px;cursor:pointer;}
 </style>
 </head>
 <body>
 <div id="app"><div class="loading">Chargement…</div></div>
 <input type="file" id="import-file" accept="application/json,.json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
+
+<div class="pwa-bar" id="pwa-install">
+  <span>Installer Studio Log sur cet appareil ?</span>
+  <button class="btn btn-amber btn-sm" id="pwa-install-btn">Installer</button>
+  <button class="pwa-close" id="pwa-install-close" aria-label="Fermer">×</button>
+</div>
+<div class="pwa-bar" id="pwa-update">
+  <span>Nouvelle version disponible.</span>
+  <button class="btn btn-amber btn-sm" id="pwa-update-btn">Recharger</button>
+  <button class="pwa-close" id="pwa-update-close" aria-label="Fermer">×</button>
+</div>
 
 <script>
 const DEFAULT_STAGES = [
@@ -1637,6 +1681,78 @@ window.__triggerImport = ()=>{
 })();
 
 init();
+</script>
+
+<script>
+/* ---- PWA : service worker, installation, mise à jour ----
+   Volontairement isolé de la logique applicative : ce bloc ne touche ni au
+   stockage ni au format des sauvegardes. */
+(function(){
+  var install = document.getElementById('pwa-install');
+  var update  = document.getElementById('pwa-update');
+  var deferred = null;
+
+  document.getElementById('pwa-install-close').onclick = function(){
+    install.classList.remove('show');
+  };
+  document.getElementById('pwa-update-close').onclick = function(){
+    update.classList.remove('show');
+  };
+
+  /* Invite d'installation (Chrome, Edge, Android). Safari/iOS n'expose pas
+     cet événement : l'installation s'y fait par « Partager → Sur l'écran d'accueil ». */
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault();
+    deferred = e;
+    install.classList.add('show');
+  });
+  document.getElementById('pwa-install-btn').onclick = function(){
+    if(!deferred) return;
+    install.classList.remove('show');
+    deferred.prompt();
+    deferred = null;
+  };
+  window.addEventListener('appinstalled', function(){
+    install.classList.remove('show');
+  });
+
+  /* Le service worker n'est disponible qu'en HTTP(S) ; en file:// on ignore
+     silencieusement pour que le fichier reste ouvrable en double-clic. */
+  if(!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').then(function(reg){
+      /* Une nouvelle version est prête quand un worker passe en "installed"
+         alors qu'un contrôleur existe déjà. */
+      function watch(worker){
+        if(!worker) return;
+        worker.addEventListener('statechange', function(){
+          if(worker.state === 'installed' && navigator.serviceWorker.controller){
+            update.classList.add('show');
+            document.getElementById('pwa-update-btn').onclick = function(){
+              worker.postMessage({type:'SKIP_WAITING'});
+            };
+          }
+        });
+      }
+      if(reg.waiting && navigator.serviceWorker.controller){
+        update.classList.add('show');
+        document.getElementById('pwa-update-btn').onclick = function(){
+          reg.waiting.postMessage({type:'SKIP_WAITING'});
+        };
+      }
+      watch(reg.installing);
+      reg.addEventListener('updatefound', function(){ watch(reg.installing); });
+    }).catch(function(){ /* hors-ligne ou non supporté : l'app fonctionne quand même */ });
+
+    var reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if(reloading) return;
+      reloading = true;
+      location.reload();
+    });
+  });
+})();
 </script>
 </body>
 </html>
