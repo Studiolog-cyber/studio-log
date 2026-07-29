@@ -4,7 +4,7 @@
     {
       "name": "studio-log",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8765"],
+      "runtimeArgs": ["/Users/marcusbanzouzi/Documents/studio-log:/.claude/serve.py", "8765"],
       "port": 8765
     }
   ]
