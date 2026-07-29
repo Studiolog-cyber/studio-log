@@ -567,6 +567,18 @@ function slugify(s){
 async function exportBackup(){
   try{
     const data = await collectAllData();
+    /* Un export vide est presque toujours un malentendu : l’app est ouverte
+       depuis une autre adresse que d’habitude, et ne voit donc pas les données. */
+    if((data.projectsIndex||[]).length === 0 && (data.albumsIndex||[]).length === 0){
+      if(!confirm('Cette sauvegarde serait VIDE : aucun titre, aucun album.\n\n'+
+        'Si tu t’attendais à y retrouver ton travail, c’est que l’application est ouverte '+
+        'depuis un autre endroit que d’habitude — les données ne suivent pas d’une adresse '+
+        'à l’autre (fichier local, site en ligne, artefact…).\n\n'+
+        'Exporter quand même un fichier vide ?')){
+        setSaveStatus('warn','Export annulé — aucune donnée ici');
+        return;
+      }
+    }
     const d = new Date();
     const stamp = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
@@ -590,8 +602,27 @@ async function importBackup(file){
     const data = JSON.parse(text);
     if(!data || data.format !== 'studio-log') throw new Error('format');
     const count = (data.projectsIndex||[]).length;
-    if(!confirm('Restaurer cette sauvegarde ?\n\n'+count+' titre'+(count!==1?'s':'')+' — exportée le '+
-        (data.exportedAt ? new Date(data.exportedAt).toLocaleString() : 'date inconnue')+
+    const albumCount = (data.albumsIndex||[]).length;
+    const actuels = state.projects.length + state.albums.length;
+    const exportedAt = data.exportedAt ? new Date(data.exportedAt).toLocaleString() : 'date inconnue';
+
+    /* Restaurer efface tout : le cas dangereux est une sauvegarde vide chargée
+       par-dessus un travail existant. On le signale explicitement. */
+    if(count === 0 && albumCount === 0){
+      if(actuels > 0){
+        if(!confirm('⚠ ATTENTION — cette sauvegarde est VIDE.\n\n'+
+          'Elle ne contient aucun titre ni album, et la restaurer effacerait les '+
+          actuels+' élément'+(actuels!==1?'s':'')+' actuellement dans l’application. '+
+          'Cette action est irréversible.\n\n'+
+          'Restaurer quand même ce fichier vide ?')) return;
+      } else {
+        alert('Cette sauvegarde est vide : aucun titre, aucun album.\n\n'+
+          'Il n’y a rien à restaurer. Vérifie que tu as bien exporté depuis '+
+          'l’endroit où se trouvent tes projets.');
+        return;
+      }
+    } else if(!confirm('Restaurer cette sauvegarde ?\n\n'+count+' titre'+(count!==1?'s':'')+
+        ' — exportée le '+exportedAt+
         '\n\nCela remplacera les données actuelles de l’application.')) return;
     for(const id of Object.keys(data.projects||{})){
       await Store.set('project:'+id, JSON.stringify(data.projects[id]));
