@@ -701,6 +701,10 @@ async function deleteSelectedOnHome(){
     }
   }
   state.selected = {};
+  /* Sans ça, supprimer le dernier élément laissait le mode édition actif alors
+     que son bouton de sortie disparaissait avec le contenu : plus aucun moyen
+     d'en sortir. */
+  if(state.albums.length === 0 && state.projects.length === 0) state.editMode = false;
   await saveIndex(state.projects);
   await saveAlbumsIndex(state.albums);
   render();
@@ -715,6 +719,7 @@ async function deleteSelectedSongs(){
   a.songIds = (a.songIds||[]).filter(sid=>!ids.includes(sid));
   state.projects = state.projects.filter(p=>!ids.includes(p.id));
   state.albumSelected = {};
+  if(a.songIds.length === 0) state.albumEditMode = false;
   const meta = state.albums.find(x=>x.id===a.id);
   if(meta) meta.songCount = a.songIds.length;
   await saveAlbum(a);
@@ -861,6 +866,10 @@ function backToList(){
   state.view='list';
   state.currentProject=null;
   state.currentId=null;
+  /* Le mode édition ne doit pas suivre d'un écran à l'autre : on revenait
+     sur l'accueil avec les cases à cocher déjà actives. */
+  state.editMode=false;
+  state.selected={};
   render();
 }
 
@@ -896,6 +905,8 @@ function backToListFromAlbum(){
   state.view = 'list';
   state.currentAlbum = null;
   state.currentAlbumId = null;
+  state.editMode = false;
+  state.selected = {};
   render();
 }
 
@@ -987,7 +998,10 @@ async function createDossier(artist, name, count, type){
   state.showCreateForm = false;
   state.currentAlbum = a;
   state.currentAlbumId = a.id;
-  state.albumEditMode = n > 1;
+  /* On n'ouvre plus en mode édition : ça affichait d'emblée les cases à cocher
+     et la suppression, sans que rien ne l'ait demandé. Les titres provisoires
+     « Titre 1, 2, 3… » sont signalés par un rappel discret à la place. */
+  state.albumEditMode = false;
   state.view = 'album';
   render();
   for(const p of songs){ await saveProject(p); }
@@ -1301,7 +1315,7 @@ function render(){
     let html = `
       <div class="topbar">
         <div class="brand"><h1>Studio Log</h1><span>${state.projects.length} titre${state.projects.length!==1?'s':''}</span></div>
-        ${hasContent ? `<button class="icon-btn ${state.editMode?'active':''}" onclick="window.__toggleEditMode()" aria-label="${state.editMode?'Terminer':'Modifier'}" title="${state.editMode?'Terminer':'Modifier'}">${state.editMode?'✓':'✎'}</button>` : ''}
+        ${(hasContent || state.editMode) ? `<button class="icon-btn ${state.editMode?'active':''}" onclick="window.__toggleEditMode()" aria-label="${state.editMode?'Terminer':'Modifier'}" title="${state.editMode?'Terminer':'Modifier'}">${state.editMode?'✓':'✎'}</button>` : ''}
       </div>
       ${renderSaveBar(true)}
       ${state.editMode ? '' : `
@@ -1399,6 +1413,11 @@ function render(){
     const badgeClass = a.type==='liste' ? 'type-liste' : (a.type==='single' ? 'type-single' : 'type-album');
     const badgeLabel = a.type==='liste' ? 'Liste de titres' : (a.type==='single' ? 'Titre' : 'Album');
     const albumDisplayName = a.artist ? `${escapeHtml(a.artist)} — ${escapeHtml(a.name)}` : escapeHtml(a.name);
+    /* Titres encore nommés « Titre 1, 2, 3… » à la création d'un projet multi-titres. */
+    const provisoires = (a.songIds||[]).filter(sid=>{
+      const m = state.projects.find(p=>p.id===sid);
+      return m && /^Titre \d+$/.test(m.title||'');
+    }).length;
     let html = `
       <div class="backrow">
         <button class="btn btn-ghost" onclick="window.__backToListFromAlbum()">← Projets</button>
@@ -1419,6 +1438,7 @@ function render(){
           <div style="flex:1">${renderVU(0)}</div>
         </div>
       </div>
+      ${(!state.albumEditMode && provisoires > 0) ? `<div class="edit-hint">${provisoires} titre${provisoires>1?'s':''} porte${provisoires>1?'nt':''} encore un nom provisoire. Touche ✎ pour les renommer.</div>` : ''}
       <div class="add-stage-block">
     `;
     if(state.showNewSongForm){

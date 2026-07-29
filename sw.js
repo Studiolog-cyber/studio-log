@@ -6,7 +6,7 @@
    Les chemins sont relatifs au worker, donc l'app fonctionne aussi bien à la
    racine d'un domaine que dans un sous-dossier (ex. GitHub Pages /studio-log/). */
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'studio-log-' + VERSION;
 
 const SHELL = [
