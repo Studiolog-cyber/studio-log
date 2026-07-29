@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Studio Log — Suivi de production</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#15161b;
+    --surface:#1c1e25;
+    --surface-2:#24262e;
+    --border:#34363f;
+    --border-soft:#292b33;
+    --text:#eeeae1;
+    --text-dim:#9c9c98;
+    --text-faint:#6c6d6f;
+    --amber:#e2a33d;
+    --amber-dim:#8a6428;
+    --teal:#4fae9c;
+    --teal-dim:#2d5f56;
+    --red:#d1614a;
+    --font-display:'Oswald', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{max-width:720px;margin:0 auto;padding:20px 16px 80px;}
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}
+  .brand{display:flex;align-items:baseline;gap:8px;}
+  .brand h1{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:22px;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+    margin:0;
+  }
+  .brand span{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
+  button{font-family:var(--font-body);cursor:pointer;}
+  .btn{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:8px;
+    padding:9px 14px;
+    font-size:13px;
+    font-weight:500;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-amber{background:var(--amber);color:#2a1c07;border:1px solid var(--amber);font-weight:600;}
+  .btn-ghost{background:transparent;border:1px solid transparent;color:var(--text-dim);padding:6px 8px;}
+  .btn-danger{color:var(--red);}
+  .btn-sm{padding:5px 9px;font-size:11.5px;border-radius:6px;}
+
+  .empty{
+    text-align:center;padding:60px 20px;color:var(--text-dim);
+    border:1px dashed var(--border);border-radius:var(--radius);
+  }
+  .empty p{margin:6px 0;font-size:14px;}
+
+  .project-card{
+    background:var(--surface);
+    border:1px solid var(--border-soft);
+    border-radius:var(--radius);
+    padding:14px 16px;
+    margin-bottom:10px;
+    cursor:pointer;
+  }
+  .project-card:active{background:var(--surface-2);}
+  .pc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .pc-title{font-weight:600;font-size:15px;}
+  .pc-artist{font-size:12px;color:var(--text-dim);margin-top:2px;}
+  .pc-pct{font-family:var(--font-mono);font-size:13px;color:var(--amber);}
+
+  .vu{display:flex;gap:3px;margin-top:10px;}
+  .vu i{flex:1;height:7px;border-radius:2px;background:var(--surface-2);border:1px solid var(--border-soft);}
+  .vu i.on{background:var(--amber);border-color:var(--amber);}
+  .vu i.on.hot{background:var(--red);border-color:var(--red);}
+
+  .pc-stage-label{font-family:var(--font-mono);font-size:10px;color:var(--text-faint);margin-top:6px;text-transform:uppercase;letter-spacing:0.05em;}
+
+  .icon-btn{background:transparent;border:1px solid var(--border-soft);color:var(--text-faint);
+    border-radius:8px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;
+    font-size:14px;flex-shrink:0;padding:0;}
+  .icon-btn:active{transform:scale(0.94);}
+  .icon-btn.active{border-color:var(--amber);color:var(--amber);background:rgba(226,163,61,0.08);}
+  .spacer{flex:1;}
+
+  .edit-row{display:flex;align-items:center;gap:10px;background:var(--surface);
+    border:1px solid var(--border-soft);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;}
+  .edit-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--amber);flex-shrink:0;}
+  .edit-fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
+  .edit-fields input[type=text]{width:100%;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);border-radius:6px;padding:7px 9px;font-size:13.5px;}
+  .edit-fields input.sub{font-size:12px;color:var(--text-dim);}
+  .edit-num{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);width:22px;flex-shrink:0;text-align:right;}
+  .edit-move{display:flex;flex-direction:column;gap:2px;flex-shrink:0;}
+  .edit-move button{background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);
+    border-radius:5px;padding:1px 6px;font-size:11px;line-height:1.5;}
+  .sel-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);
+    padding:10px 12px;margin-bottom:12px;}
+  .sel-count{font-family:var(--font-mono);font-size:12px;color:var(--text-dim);}
+  .edit-hint{font-size:12.5px;color:var(--text-faint);line-height:1.5;margin-bottom:12px;}
+
+  .save-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:10px 12px;margin-bottom:14px;}
+  .save-chip{font-family:var(--font-mono);font-size:10.5px;padding:4px 9px;border-radius:5px;
+    letter-spacing:.02em;flex:1;min-width:130px;}
+  .save-chip.ok{background:rgba(79,174,156,0.13);color:var(--teal);}
+  .save-chip.saving{background:rgba(226,163,61,0.13);color:var(--amber);}
+  .save-chip.warn,.save-chip.err{background:rgba(209,97,74,0.15);color:var(--red);}
+  .save-chip.idle{background:var(--surface-2);color:var(--text-faint);}
+  .save-bar .btn{padding:7px 11px;font-size:12px;}
+  .save-warning{font-size:12px;color:var(--red);line-height:1.5;
+    background:rgba(209,97,74,0.08);border:1px solid rgba(209,97,74,0.3);
+    border-radius:var(--radius);padding:10px 12px;margin-bottom:14px;}
+
+  .action-row{display:flex;gap:8px;margin-bottom:16px;}
+  .action-row .btn{flex:1;justify-content:center;}
+
+  .section-label{font-family:var(--font-mono);font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px;}
+  .section-label:first-of-type{margin-top:0;}
+
+  .album-badge{font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;padding:3px 7px;border-radius:4px;flex-shrink:0;display:inline-block;}
+  .album-badge.type-album{background:rgba(226,163,61,0.15);color:var(--amber);}
+  .album-badge.type-liste{background:rgba(79,174,156,0.15);color:var(--teal);}
+  .album-badge.type-single{background:rgba(255,255,255,0.07);color:var(--text-dim);}
+
+  .album-card{
+    background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:14px 16px;margin-bottom:10px;cursor:pointer;
+  }
+  .album-card:active{background:var(--surface-2);}
+  .album-count{font-size:12px;color:var(--text-dim);margin-top:4px;}
+
+  .type-toggle{display:flex;gap:8px;margin-bottom:8px;}
+  .type-toggle button{flex:1;background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);border-radius:7px;padding:8px;font-size:12.5px;}
+  .type-toggle button.active{border-color:var(--amber);color:var(--amber);background:rgba(226,163,61,0.08);}
+
+  .album-head h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:8px 0 12px;letter-spacing:0.01em;}
+
+  .album-breadcrumb{font-size:12px;color:var(--text-dim);margin-bottom:10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}
+  .album-breadcrumb:active{color:var(--teal);}
+
+  .backrow{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+  .detail-head{margin-bottom:18px;}
+  .detail-head input.title-input{
+    background:transparent;border:none;color:var(--text);
+    font-family:var(--font-display);font-size:24px;font-weight:600;
+    padding:2px 0;width:100%;border-bottom:1px solid transparent;
+  }
+  .detail-head input.title-input:focus{outline:none;border-bottom:1px solid var(--border);}
+  .detail-head input.artist-input{
+    background:transparent;border:none;color:var(--text-dim);
+    font-size:13px;padding:2px 0;width:100%;margin-top:2px;
+  }
+  .detail-head input.artist-input:focus{outline:none;}
+
+  .overall{display:flex;align-items:center;gap:10px;margin:14px 0 4px;}
+  .overall-pct{font-family:var(--font-mono);font-size:14px;color:var(--amber);min-width:40px;}
+
+  .stage{
+    border:1px solid var(--border-soft);
+    border-radius:var(--radius);
+    margin-bottom:10px;
+    overflow:hidden;
+    background:var(--surface);
+  }
+  .stage-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:13px 14px;cursor:pointer;
+    gap:10px;
+  }
+  .stage-name{display:flex;align-items:center;gap:10px;min-width:0;}
+  .stage-dot{width:8px;height:8px;border-radius:50%;background:var(--border);flex-shrink:0;}
+  .stage-dot.done{background:var(--teal);}
+  .stage-dot.partial{background:var(--amber);}
+  .stage-title{font-family:var(--font-display);font-size:14px;letter-spacing:0.03em;text-transform:uppercase;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .stage-count{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);flex-shrink:0;}
+  .chev{color:var(--text-faint);font-size:11px;transition:transform 0.15s;flex-shrink:0;}
+  .stage.open .chev{transform:rotate(90deg);}
+
+  .stage-body{display:none;padding:0 14px 14px;border-top:1px solid var(--border-soft);}
+  .stage.open .stage-body{display:block;}
+
+  .stage-manage{display:flex;gap:6px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border-soft);margin-bottom:8px;}
+
+  .item-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-soft);}
+  .item-row:last-of-type{border-bottom:none;}
+  .item-row input[type=checkbox]{
+    width:17px;height:17px;accent-color:var(--teal);flex-shrink:0;
+  }
+  .item-text{flex:1;font-size:13.5px;}
+  .item-text.done{color:var(--text-faint);text-decoration:line-through;}
+  .item-del{background:none;border:none;color:var(--text-faint);font-size:16px;padding:2px 4px;}
+
+  .add-item-row{display:flex;gap:8px;margin-top:10px;}
+  .add-item-row input{
+    flex:1;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);border-radius:7px;padding:8px 10px;font-size:13px;
+  }
+  .add-item-row input::placeholder{color:var(--text-faint);}
+  .add-item-row button{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);
+    border-radius:7px;padding:0 12px;font-size:16px;
+  }
+
+  .notes-label{font-family:var(--font-mono);font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:0.05em;margin:14px 0 6px;}
+  textarea{
+    width:100%;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);border-radius:7px;padding:8px 10px;font-size:13px;
+    font-family:var(--font-body);resize:vertical;min-height:50px;
+  }
+
+  .tracks-card{background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;}
+  .tracks-title{font-family:var(--font-mono);font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;}
+  .tracks-hint{font-size:12.5px;color:var(--text-faint);margin-bottom:10px;line-height:1.5;}
+  .tracks-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+  .track-chip{display:flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:20px;padding:6px 6px 6px 12px;font-size:12.5px;}
+  .track-chip span{cursor:pointer;}
+  .track-chip button{background:none;border:none;color:var(--text-faint);font-size:15px;padding:0 4px;line-height:1;}
+  .tracks-quickadd{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+  .qa-btn{background:transparent;border:1px dashed var(--border);color:var(--text-dim);border-radius:20px;padding:5px 11px;font-size:12px;}
+  .tracks-add-row{display:flex;gap:8px;}
+  .tracks-add-row input{
+    flex:1;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);border-radius:7px;padding:8px 10px;font-size:13px;
+  }
+  .tracks-add-row button{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);
+    border-radius:7px;padding:0 12px;font-size:16px;
+  }
+
+  .group-header{display:flex;justify-content:space-between;align-items:center;padding:12px 0 6px;margin-top:4px;border-top:1px solid var(--border-soft);}
+  .group-header:first-child{border-top:none;margin-top:0;}
+  .group-name{font-family:var(--font-mono);font-size:11px;color:var(--teal);text-transform:uppercase;letter-spacing:.04em;}
+  .group-count{font-family:var(--font-mono);font-size:10.5px;color:var(--text-faint);}
+
+  .add-stage-block{margin-top:6px;margin-bottom:16px;}
+  .add-stage-form{
+    background:var(--surface);border:1px dashed var(--border);
+    border-radius:var(--radius);padding:14px;margin-top:6px;
+  }
+  .add-stage-form input{
+    width:100%;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);border-radius:7px;padding:9px 10px;font-size:13.5px;margin-bottom:8px;
+  }
+  .add-stage-actions{display:flex;justify-content:flex-end;gap:8px;}
+  .add-stage-btn{
+    width:100%;background:transparent;border:1px dashed var(--border);
+    color:var(--text-dim);border-radius:var(--radius);padding:12px;
+    font-size:13px;font-weight:500;
+  }
+
+  .danger-zone{margin-top:20px;text-align:right;}
+
+  .new-form{
+    background:var(--surface);border:1px solid var(--border-soft);
+    border-radius:var(--radius);padding:14px;margin-bottom:14px;
+  }
+  .new-form input{
+    width:100%;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);border-radius:7px;padding:9px 10px;font-size:13.5px;margin-bottom:8px;
+  }
+  .new-form-actions{display:flex;justify-content:flex-end;gap:8px;}
+
+  .loading{text-align:center;color:var(--text-faint);font-family:var(--font-mono);font-size:12px;padding:40px 0;}
+  .footer-note{text-align:center;color:var(--text-faint);font-size:11px;margin-top:30px;}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">Chargement…</div></div>
+<input type="file" id="import-file" accept="application/json,.json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
+
+<script>
+const DEFAULT_STAGES = [
+  {role:'preprod', label:'Pré-production', items:[
+    'Démo enregistrée',
+    'Arrangement finalisé',
+    'Structure du morceau validée (couplets, refrains, pont…)',
+    'Paroles finalisées',
+    'Tempo / tonalité définis',
+    'Répétitions terminées'
+  ]},
+  {role:'record', label:'Enregistrement', items:[
+    'Session / configuration audio prête (interface, latence, routing)',
+    'Calibration des niveaux d’entrée'
+  ]},
+  {role:'edit', label:'Édition / Comping', items:[
+    'Vérification de la cohérence globale des pistes'
+  ]},
+  {role:'mix', label:'Mixage', items:[
+    'Gain staging général (niveaux de départ équilibrés)',
+    'Bus / groupes de mix créés (batterie, voix…)',
+    'Balance générale du mix',
+    'Écoute comparative (référence externe)',
+    'Automation globale du morceau',
+    'Validation finale du mix'
+  ]},
+  {role:'master', label:'Mastering', items:[
+    'Mastering réalisé',
+    'Écoute sur plusieurs systèmes (enceintes, casque, voiture, téléphone)',
+    'Comparaison avec des références commerciales',
+    'Validation finale'
+  ]},
+  {role:'release', label:'Sortie', items:[
+    'Métadonnées complètes (titre, auteurs, ISRC…)',
+    'Pochette / visuel prêt',
+    'Upload sur les plateformes de distribution',
+    'Date de sortie fixée'
+  ]}
+];
+
+const QUICK_TRACKS = ['Batterie','Basse','Guitare','Claviers','Voix lead','Chœurs'];
+
+const TRACK_ITEM_GENERATORS = {
+  record: ()=>['Prise enregistrée et validée'],
+  edit: ()=>['Comping — sélection de la meilleure prise','Nettoyage (bruits, respirations, clics)'],
+  mix: ()=>['Niveau / volume réglé','Égalisation (EQ)','Compression','Effets (reverb, delay, saturation…)','Automation','Validé dans le mix final']
+};
+
+let state = {
+  view:'list', projects:[], albums:[],
+  currentId:null, currentProject:null, currentAlbumName:null,
+  currentAlbum:null, currentAlbumId:null,
+  showNewForm:false, showNewAlbumForm:false, newAlbumType:'album', showNewSongForm:false,
+  showCreateForm:false,
+  editMode:false, selected:{},
+  albumEditMode:false, albumSelected:{},
+  songEditMode:false,
+  openStage:null, showAddStage:false
+};
+let pendingCreateType = 'album';
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+/* ---- couche de stockage : détecte ce qui fonctionne réellement ---- */
+const Store = {
+  mode: 'pending',
+  mem: {},
+  async detect(){
+    if(typeof window !== 'undefined' && window.storage && window.storage.set){
+      try{
+        await window.storage.set('__probe', '1', false);
+        const r = await window.storage.get('__probe', false);
+        if(r && r.value === '1'){ this.mode = 'cloud'; return this.mode; }
+      }catch(e){}
+    }
+    try{
+      window.localStorage.setItem('__probe','1');
+      if(window.localStorage.getItem('__probe')==='1'){
+        window.localStorage.removeItem('__probe');
+        this.mode = 'local'; return this.mode;
+      }
+    }catch(e){}
+    this.mode = 'memory';
+    return this.mode;
+  },
+  async get(key){
+    if(this.mode==='cloud'){
+      const r = await window.storage.get(key, false);
+      return r ? r.value : null;
+    }
+    if(this.mode==='local') return window.localStorage.getItem('sl:'+key);
+    return Object.prototype.hasOwnProperty.call(this.mem, key) ? this.mem[key] : null;
+  },
+  async set(key, value){
+    if(this.mode==='cloud'){ await window.storage.set(key, value, false); return; }
+    if(this.mode==='local'){ window.localStorage.setItem('sl:'+key, value); return; }
+    this.mem[key] = value;
+  },
+  async del(key){
+    if(this.mode==='cloud'){ try{ await window.storage.delete(key, false); }catch(e){} return; }
+    if(this.mode==='local'){ window.localStorage.removeItem('sl:'+key); return; }
+    delete this.mem[key];
+  }
+};
+
+let saveStatus = {kind:'idle', text:'…'};
+function setSaveStatus(kind, text){
+  saveStatus = {kind, text};
+  const el = document.getElementById('save-chip');
+  if(el){ el.className = 'save-chip '+kind; el.textContent = text; }
+}
+function nowHM(){
+  const t = new Date();
+  return String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
+}
+
+async function safeWrite(key, value){
+  try{
+    await Store.set(key, value);
+    if(Store.mode==='memory'){
+      setSaveStatus('warn','⚠ Non sauvegardé — exporte ta sauvegarde');
+    } else {
+      setSaveStatus('ok','✓ Enregistré '+nowHM());
+    }
+    return true;
+  }catch(e){
+    setSaveStatus('err','⚠ Échec de la sauvegarde');
+    return false;
+  }
+}
+
+const projectCache = {};
+const albumCache = {};
+
+async function loadIndex(){
+  try{
+    const v = await Store.get('projects-index');
+    return v ? JSON.parse(v) : [];
+  }catch(e){ return []; }
+}
+async function saveIndex(idx){
+  return safeWrite('projects-index', JSON.stringify(idx));
+}
+async function loadProject(id){
+  if(projectCache[id]) return projectCache[id];
+  try{
+    const v = await Store.get('project:'+id);
+    const p = v ? JSON.parse(v) : null;
+    if(p) projectCache[id] = p;
+    return p;
+  }catch(e){ return null; }
+}
+async function saveProject(p){
+  projectCache[p.id] = p;
+  return safeWrite('project:'+p.id, JSON.stringify(p));
+}
+async function deleteProjectStorage(id){
+  delete projectCache[id];
+  try{ await Store.del('project:'+id); }catch(e){}
+}
+
+async function loadAlbumsIndex(){
+  try{
+    const v = await Store.get('albums-index');
+    return v ? JSON.parse(v) : [];
+  }catch(e){ return []; }
+}
+async function saveAlbumsIndex(idx){
+  return safeWrite('albums-index', JSON.stringify(idx));
+}
+async function loadAlbum(id){
+  if(albumCache[id]) return albumCache[id];
+  try{
+    const v = await Store.get('album:'+id);
+    const a = v ? JSON.parse(v) : null;
+    if(a) albumCache[id] = a;
+    return a;
+  }catch(e){ return null; }
+}
+async function saveAlbum(a){
+  albumCache[a.id] = a;
+  return safeWrite('album:'+a.id, JSON.stringify(a));
+}
+async function deleteAlbumStorage(id){
+  delete albumCache[id];
+  try{ await Store.del('album:'+id); }catch(e){}
+}
+
+/* ---- sauvegarde manuelle, export et restauration ---- */
+async function collectAllData(){
+  const data = {
+    format: 'studio-log',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    projectsIndex: state.projects,
+    albumsIndex: state.albums,
+    projects: {},
+    albums: {}
+  };
+  for(const meta of state.projects){
+    const p = await loadProject(meta.id);
+    if(p) data.projects[meta.id] = p;
+  }
+  for(const meta of state.albums){
+    const a = await loadAlbum(meta.id);
+    if(a) data.albums[meta.id] = a;
+  }
+  if(state.currentProject) data.projects[state.currentProject.id] = state.currentProject;
+  if(state.currentAlbum) data.albums[state.currentAlbum.id] = state.currentAlbum;
+  return data;
+}
+
+async function saveNow(){
+  setSaveStatus('saving','Enregistrement…');
+  let ok = true;
+  if(state.currentProject) ok = await saveProject(state.currentProject) && ok;
+  if(state.currentAlbum) ok = await saveAlbum(state.currentAlbum) && ok;
+  ok = await saveIndex(state.projects) && ok;
+  ok = await saveAlbumsIndex(state.albums) && ok;
+  if(Store.mode==='memory'){
+    alert('La sauvegarde automatique n’est pas disponible ici.\n\nUtilise « Exporter une sauvegarde » pour conserver ton travail dans un fichier.');
+  } else if(ok){
+    setSaveStatus('ok','✓ Enregistré '+nowHM());
+  }
+}
+
+function slugify(s){
+  return (s||'studio-log').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').toLowerCase() || 'studio-log';
+}
+
+async function exportBackup(){
+  try{
+    const data = await collectAllData();
+    const d = new Date();
+    const stamp = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'studio-log-sauvegarde-'+stamp+'.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+    setSaveStatus('ok','✓ Sauvegarde exportée');
+  }catch(e){
+    alert('L’export a échoué. Réessaie depuis un navigateur.');
+  }
+}
+
+async function importBackup(file){
+  try{
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if(!data || data.format !== 'studio-log') throw new Error('format');
+    const count = (data.projectsIndex||[]).length;
+    if(!confirm('Restaurer cette sauvegarde ?\n\n'+count+' titre'+(count!==1?'s':'')+' — exportée le '+
+        (data.exportedAt ? new Date(data.exportedAt).toLocaleString() : 'date inconnue')+
+        '\n\nCela remplacera les données actuelles de l’application.')) return;
+    for(const id of Object.keys(data.projects||{})){
+      await Store.set('project:'+id, JSON.stringify(data.projects[id]));
+    }
+    for(const id of Object.keys(data.albums||{})){
+      await Store.set('album:'+id, JSON.stringify(data.albums[id]));
+    }
+    Object.keys(projectCache).forEach(k=>delete projectCache[k]);
+    Object.keys(albumCache).forEach(k=>delete albumCache[k]);
+    state.projects = data.projectsIndex || [];
+    state.albums = data.albumsIndex || [];
+    await saveIndex(state.projects);
+    await saveAlbumsIndex(state.albums);
+    state.view = 'list';
+    state.currentProject = null; state.currentId = null;
+    state.currentAlbum = null; state.currentAlbumId = null;
+    render();
+    setSaveStatus('ok','✓ Sauvegarde restaurée');
+  }catch(e){
+    alert('Ce fichier n’est pas une sauvegarde Studio Log valide.');
+  }
+}
+
+/* ---- mode édition ---- */
+function countSelected(map){ return Object.keys(map).filter(k=>map[k]).length; }
+
+async function renameAlbumInline(id, field, value){
+  const meta = state.albums.find(a=>a.id===id);
+  const v = value.trim();
+  if(field==='name' && !v){ render(); return; }
+  if(meta) meta[field] = v;
+  const a = await loadAlbum(id);
+  if(a){ a[field] = v; await saveAlbum(a); }
+  await saveAlbumsIndex(state.albums);
+}
+
+async function renameSongInline(id, value){
+  const v = value.trim();
+  if(!v) return;
+  const meta = state.projects.find(p=>p.id===id);
+  if(meta) meta.title = v;
+  const p = await loadProject(id);
+  if(p){ p.title = v; await saveProject(p); }
+  await saveIndex(state.projects);
+}
+
+async function renameStandaloneArtist(id, value){
+  const v = value.trim();
+  const meta = state.projects.find(p=>p.id===id);
+  if(meta) meta.artist = v;
+  const p = await loadProject(id);
+  if(p){ p.artist = v; await saveProject(p); }
+  await saveIndex(state.projects);
+}
+
+async function removeAlbumById(id){
+  const a = await loadAlbum(id);
+  if(a){
+    for(const sid of (a.songIds||[])){ await deleteProjectStorage(sid); }
+    state.projects = state.projects.filter(p=>!(a.songIds||[]).includes(p.id));
+  }
+  await deleteAlbumStorage(id);
+  state.albums = state.albums.filter(x=>x.id!==id);
+}
+
+async function deleteSelectedOnHome(){
+  const ids = Object.keys(state.selected).filter(k=>state.selected[k]);
+  if(ids.length===0) return;
+  if(!confirm('Supprimer '+ids.length+' élément'+(ids.length>1?'s':'')+' et tout leur contenu ? Cette action est irréversible.')) return;
+  for(const id of ids){
+    if(state.albums.some(a=>a.id===id)){
+      await removeAlbumById(id);
+    } else {
+      await deleteProjectStorage(id);
+      state.projects = state.projects.filter(p=>p.id!==id);
+    }
+  }
+  state.selected = {};
+  await saveIndex(state.projects);
+  await saveAlbumsIndex(state.albums);
+  render();
+}
+
+async function deleteSelectedSongs(){
+  const ids = Object.keys(state.albumSelected).filter(k=>state.albumSelected[k]);
+  if(ids.length===0) return;
+  if(!confirm('Supprimer '+ids.length+' titre'+(ids.length>1?'s':'')+' et tout leur suivi ? Cette action est irréversible.')) return;
+  const a = state.currentAlbum;
+  for(const id of ids){ await deleteProjectStorage(id); }
+  a.songIds = (a.songIds||[]).filter(sid=>!ids.includes(sid));
+  state.projects = state.projects.filter(p=>!ids.includes(p.id));
+  state.albumSelected = {};
+  const meta = state.albums.find(x=>x.id===a.id);
+  if(meta) meta.songCount = a.songIds.length;
+  await saveAlbum(a);
+  await saveIndex(state.projects);
+  await saveAlbumsIndex(state.albums);
+  render();
+}
+
+async function moveSong(id, dir){
+  const a = state.currentAlbum;
+  const arr = a.songIds || [];
+  const idx = arr.indexOf(id);
+  const target = idx + dir;
+  if(idx<0 || target<0 || target>=arr.length) return;
+  [arr[idx], arr[target]] = [arr[target], arr[idx]];
+  await saveAlbum(a);
+  render();
+}
+
+function defaultStages(){
+  return DEFAULT_STAGES.map(s=>({
+    id: uid(),
+    role: s.role,
+    label: s.label,
+    notes: '',
+    items: s.items.map(text=>({id:uid(), text, done:false, trackId:null}))
+  }));
+}
+
+function getStage(p, stageId){
+  return (p.stages||[]).find(s=>s.id===stageId);
+}
+
+function projectProgress(p){
+  let total=0, done=0;
+  (p.stages||[]).forEach(s=>{
+    s.items.forEach(it=>{ total++; if(it.done) done++; });
+  });
+  return total ? Math.round(done/total*100) : 0;
+}
+function stageProgress(s){
+  const total = s.items.length;
+  const done = s.items.filter(i=>i.done).length;
+  return {done, total};
+}
+function currentStageLabel(p){
+  const stages = p.stages || [];
+  for(const s of stages){
+    const {done,total} = stageProgress(s);
+    if(total>0 && done<total) return s.label;
+  }
+  return stages.length ? 'Terminé' : 'Aucune rubrique';
+}
+
+async function reconcileData(){
+  let changed = false;
+
+  const validAlbums = [];
+  for(const meta of state.albums){
+    const a = await loadAlbum(meta.id);
+    if(!a){ changed = true; continue; }
+    if(meta.name !== a.name || (meta.artist||'') !== (a.artist||'') || meta.type !== a.type){
+      meta.name = a.name;
+      meta.artist = a.artist || '';
+      meta.type = a.type;
+      changed = true;
+    }
+    const kept = [];
+    for(const sid of (a.songIds||[])){
+      const sp = await loadProject(sid);
+      if(sp) kept.push(sid);
+    }
+    if(kept.length !== (a.songIds||[]).length){
+      a.songIds = kept;
+      await saveAlbum(a);
+      changed = true;
+    }
+    if(meta.songCount !== kept.length){ meta.songCount = kept.length; changed = true; }
+    validAlbums.push(meta);
+  }
+  if(validAlbums.length !== state.albums.length){ state.albums = validAlbums; changed = true; }
+
+  const validProjects = [];
+  for(const meta of state.projects){
+    const p = await loadProject(meta.id);
+    if(!p){ changed = true; continue; }
+    if(meta.title !== p.title || (meta.artist||'') !== (p.artist||'') || (meta.albumId||null) !== (p.albumId||null)){
+      meta.title = p.title;
+      meta.artist = p.artist || '';
+      meta.albumId = p.albumId || null;
+      changed = true;
+    }
+    validProjects.push(meta);
+  }
+  if(validProjects.length !== state.projects.length){ state.projects = validProjects; changed = true; }
+
+  if(changed){
+    await saveIndex(state.projects);
+    await saveAlbumsIndex(state.albums);
+  }
+}
+
+async function init(){
+  await Store.detect();
+  state.projects = await loadIndex();
+  state.albums = await loadAlbumsIndex();
+  await reconcileData();
+  if(Store.mode==='memory'){
+    setSaveStatus('warn','⚠ Non sauvegardé — exporte ta sauvegarde');
+  } else if(Store.mode==='local'){
+    setSaveStatus('ok','✓ Sauvegarde auto (cet appareil)');
+  } else {
+    setSaveStatus('ok','✓ Sauvegarde auto activée');
+  }
+  render();
+}
+
+async function openProject(id){
+  const p = await loadProject(id);
+  if(!p){
+    document.getElementById('app').innerHTML = `
+      <div class="backrow"><button class="btn btn-ghost" onclick="window.__back()">← Projets</button></div>
+      <div class="empty"><p>Impossible de charger ce projet.</p><p>Réessaie dans un instant.</p></div>
+    `;
+    return;
+  }
+  p.tracks = p.tracks || [];
+  state.currentProject = p;
+  state.currentId = id;
+  state.view = 'detail';
+  state.openStage = null;
+  state.showAddStage = false;
+  state.songEditMode = false;
+  state.currentAlbumName = null;
+  render();
+  if(p.albumId){
+    const a = await loadAlbum(p.albumId);
+    state.currentAlbumName = a ? a.name : null;
+    if(state.view==='detail' && state.currentId===id) render();
+  }
+}
+
+function backToList(){
+  state.view='list';
+  state.currentProject=null;
+  state.currentId=null;
+  render();
+}
+
+function backFromDetail(){
+  if(state.currentProject && state.currentProject.albumId){
+    openAlbum(state.currentProject.albumId);
+  } else {
+    backToList();
+  }
+}
+
+async function openAlbum(id){
+  const a = await loadAlbum(id);
+  if(!a){
+    document.getElementById('app').innerHTML = `
+      <div class="backrow"><button class="btn btn-ghost" onclick="window.__back()">← Projets</button></div>
+      <div class="empty"><p>Impossible de charger cet album.</p><p>Réessaie dans un instant.</p></div>
+    `;
+    return;
+  }
+  state.currentAlbum = a;
+  state.currentAlbumId = id;
+  state.view = 'album';
+  state.currentProject = null;
+  state.currentId = null;
+  state.showNewSongForm = false;
+  state.albumEditMode = false;
+  state.albumSelected = {};
+  render();
+}
+
+function backToListFromAlbum(){
+  state.view = 'list';
+  state.currentAlbum = null;
+  state.currentAlbumId = null;
+  render();
+}
+
+async function createProject(title, artist, albumId){
+  const p = {
+    id: uid(),
+    title: title || 'Sans titre',
+    artist: artist || '',
+    createdAt: Date.now(),
+    stages: defaultStages(),
+    tracks: [],
+    albumId: albumId || null
+  };
+  state.projects.push({id:p.id, title:p.title, artist:p.artist, createdAt:p.createdAt, albumId:p.albumId});
+  if(albumId && state.currentAlbum){
+    state.currentAlbum.songIds = state.currentAlbum.songIds || [];
+    state.currentAlbum.songIds.push(p.id);
+  }
+  state.showNewForm = false;
+  state.showNewSongForm = false;
+  state.currentProject = p;
+  state.currentId = p.id;
+  state.currentAlbumName = albumId && state.currentAlbum ? state.currentAlbum.name : null;
+  state.view = 'detail';
+  state.openStage = null;
+  render();
+  await saveProject(p);
+  await saveIndex(state.projects);
+  if(albumId && state.currentAlbum){
+    await saveAlbum(state.currentAlbum);
+    const meta = state.albums.find(a=>a.id===albumId);
+    if(meta){
+      meta.songCount = state.currentAlbum.songIds.length;
+      await saveAlbumsIndex(state.albums);
+    }
+  }
+}
+
+async function createAlbum(name, type){
+  const a = {
+    id: uid(),
+    name: (name && name.trim()) ? name.trim() : 'Nouvel album',
+    type: type==='liste' ? 'liste' : 'album',
+    createdAt: Date.now(),
+    songIds: []
+  };
+  state.albums.push({id:a.id, name:a.name, type:a.type, createdAt:a.createdAt, songCount:0});
+  state.showNewAlbumForm = false;
+  state.currentAlbum = a;
+  state.currentAlbumId = a.id;
+  state.view = 'album';
+  render();
+  await saveAlbum(a);
+  await saveAlbumsIndex(state.albums);
+}
+
+async function createDossier(artist, name, count, type){
+  const n = Math.max(1, Math.min(200, parseInt(count, 10) || 1));
+  const cleanArtist = (artist && artist.trim()) ? artist.trim() : '';
+  const cleanName = (name && name.trim()) ? name.trim() : 'Nouveau projet';
+  const a = {
+    id: uid(),
+    artist: cleanArtist,
+    name: cleanName,
+    type: n<=1 ? 'single' : type,
+    createdAt: Date.now(),
+    songIds: []
+  };
+  const songs = [];
+  for(let i=1;i<=n;i++){
+    const p = {
+      id: uid(),
+      title: n===1 ? cleanName : ('Titre '+i),
+      artist: cleanArtist,
+      createdAt: Date.now()+i,
+      stages: defaultStages(),
+      tracks: [],
+      albumId: a.id
+    };
+    songs.push(p);
+    a.songIds.push(p.id);
+  }
+  state.albums.push({id:a.id, name:a.name, artist:a.artist, type:a.type, createdAt:a.createdAt, songCount:n});
+  albumCache[a.id] = a;
+  songs.forEach(p=>{
+    projectCache[p.id] = p;
+    state.projects.push({id:p.id, title:p.title, artist:p.artist, createdAt:p.createdAt, albumId:p.albumId});
+  });
+  state.showCreateForm = false;
+  state.currentAlbum = a;
+  state.currentAlbumId = a.id;
+  state.albumEditMode = n > 1;
+  state.view = 'album';
+  render();
+  for(const p of songs){ await saveProject(p); }
+  await saveIndex(state.projects);
+  await saveAlbum(a);
+  await saveAlbumsIndex(state.albums);
+}
+
+async function renameAlbum(){
+  const a = state.currentAlbum;
+  const nextName = prompt('Nom du projet (album ou titre du morceau)', a.name);
+  if(nextName===null) return;
+  if(nextName.trim()) a.name = nextName.trim();
+  const nextArtist = prompt('Nom de l’artiste', a.artist||'');
+  if(nextArtist!==null) a.artist = nextArtist.trim();
+  await saveAlbum(a);
+  const meta = state.albums.find(x=>x.id===a.id);
+  if(meta){ meta.name = a.name; meta.artist = a.artist; await saveAlbumsIndex(state.albums); }
+  render();
+}
+
+async function deleteAlbum(){
+  const a = state.currentAlbum;
+  const count = (a.songIds||[]).length;
+  if(!confirm('Supprimer "'+a.name+'" et ses '+count+' titre'+(count!==1?'s':'')+' ? Cette action est irréversible.')) return;
+  for(const sid of (a.songIds||[])){
+    await deleteProjectStorage(sid);
+  }
+  state.projects = state.projects.filter(p=>!(a.songIds||[]).includes(p.id));
+  await saveIndex(state.projects);
+  await deleteAlbumStorage(a.id);
+  state.albums = state.albums.filter(x=>x.id!==a.id);
+  await saveAlbumsIndex(state.albums);
+  backToListFromAlbum();
+}
+
+async function deleteProject(id){
+  const albumId = state.currentProject ? state.currentProject.albumId : null;
+  await deleteProjectStorage(id);
+  state.projects = state.projects.filter(p=>p.id!==id);
+  await saveIndex(state.projects);
+  if(albumId){
+    const album = await loadAlbum(albumId);
+    if(album){
+      album.songIds = (album.songIds||[]).filter(sid=>sid!==id);
+      await saveAlbum(album);
+    }
+    const meta = state.albums.find(a=>a.id===albumId);
+    if(meta){
+      meta.songCount = Math.max(0, (meta.songCount||1)-1);
+      await saveAlbumsIndex(state.albums);
+    }
+    openAlbum(albumId);
+  } else {
+    backToList();
+  }
+}
+
+async function toggleItem(stageId, itemId){
+  const s = getStage(state.currentProject, stageId);
+  const it = s.items.find(i=>i.id===itemId);
+  it.done = !it.done;
+  await saveProject(state.currentProject);
+  syncIndexTitle();
+  render();
+}
+
+async function addItem(stageId, text){
+  if(!text.trim()) return;
+  getStage(state.currentProject, stageId).items.push({id:uid(), text:text.trim(), done:false});
+  await saveProject(state.currentProject);
+  render();
+}
+
+async function removeItem(stageId, itemId){
+  const s = getStage(state.currentProject, stageId);
+  s.items = s.items.filter(i=>i.id!==itemId);
+  await saveProject(state.currentProject);
+  render();
+}
+
+async function updateNotes(stageId, text){
+  getStage(state.currentProject, stageId).notes = text;
+  await saveProject(state.currentProject);
+}
+
+async function updateTitleField(field, value){
+  state.currentProject[field] = value;
+  await saveProject(state.currentProject);
+  syncIndexTitle();
+}
+
+async function syncIndexTitle(){
+  const entry = state.projects.find(p=>p.id===state.currentId);
+  if(entry){
+    entry.title = state.currentProject.title;
+    entry.artist = state.currentProject.artist;
+    await saveIndex(state.projects);
+  }
+}
+
+function toggleStage(stageId){
+  state.openStage = state.openStage === stageId ? null : stageId;
+  render();
+}
+
+/* rubrique management */
+async function addStage(label){
+  if(!label || !label.trim()) return;
+  const s = {id:uid(), label:label.trim(), notes:'', items:[]};
+  state.currentProject.stages.push(s);
+  state.showAddStage = false;
+  state.openStage = s.id;
+  await saveProject(state.currentProject);
+  render();
+}
+async function renameStage(stageId){
+  const s = getStage(state.currentProject, stageId);
+  const next = prompt('Nom de la rubrique', s.label);
+  if(next === null) return;
+  if(!next.trim()) return;
+  s.label = next.trim();
+  await saveProject(state.currentProject);
+  render();
+}
+async function deleteStage(stageId){
+  const s = getStage(state.currentProject, stageId);
+  if(!confirm('Supprimer la rubrique "'+s.label+'" et toutes ses tâches ?')) return;
+  state.currentProject.stages = state.currentProject.stages.filter(x=>x.id!==stageId);
+  if(state.openStage===stageId) state.openStage = null;
+  await saveProject(state.currentProject);
+  render();
+}
+async function moveStage(stageId, dir){
+  const arr = state.currentProject.stages;
+  const idx = arr.findIndex(s=>s.id===stageId);
+  const swapWith = idx + dir;
+  if(swapWith < 0 || swapWith >= arr.length) return;
+  [arr[idx], arr[swapWith]] = [arr[swapWith], arr[idx]];
+  await saveProject(state.currentProject);
+  render();
+}
+
+/* pistes du morceau */
+async function addTrack(name){
+  if(!name || !name.trim()) return;
+  const p = state.currentProject;
+  p.tracks = p.tracks || [];
+  const already = p.tracks.some(t=>t.name.toLowerCase()===name.trim().toLowerCase());
+  if(already) return;
+  const t = {id:uid(), name:name.trim()};
+  p.tracks.push(t);
+  (p.stages||[]).forEach(s=>{
+    const gen = TRACK_ITEM_GENERATORS[s.role];
+    if(gen){
+      gen().forEach(text=>{
+        s.items.push({id:uid(), text, done:false, trackId:t.id});
+      });
+    }
+  });
+  await saveProject(p);
+  render();
+}
+async function removeTrack(id){
+  const p = state.currentProject;
+  const t = (p.tracks||[]).find(x=>x.id===id);
+  if(!t) return;
+  if(!confirm('Supprimer la piste "'+t.name+'" et toutes ses tâches associées ?')) return;
+  p.tracks = p.tracks.filter(x=>x.id!==id);
+  (p.stages||[]).forEach(s=>{
+    s.items = s.items.filter(it=>it.trackId!==id);
+  });
+  await saveProject(p);
+  render();
+}
+async function renameTrack(id){
+  const p = state.currentProject;
+  const t = (p.tracks||[]).find(x=>x.id===id);
+  if(!t) return;
+  const next = prompt('Nom de la piste', t.name);
+  if(next===null || !next.trim()) return;
+  t.name = next.trim();
+  await saveProject(p);
+  render();
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderVU(pct){
+  const segs = 20;
+  const on = Math.round(pct/100*segs);
+  let html = '';
+  for(let i=0;i<segs;i++){
+    const isOn = i < on;
+    const hot = isOn && i >= segs-3;
+    html += `<i class="${isOn?'on':''} ${hot?'hot':''}"></i>`;
+  }
+  return `<div class="vu">${html}</div>`;
+}
+
+function renderItemRow(stageId, it){
+  return `
+    <div class="item-row">
+      <input type="checkbox" ${it.done?'checked':''} onchange="window.__toggleItem('${stageId}','${it.id}')">
+      <div class="item-text ${it.done?'done':''}">${escapeHtml(it.text)}</div>
+      ${state.songEditMode ? `<button class="item-del" onclick="window.__removeItem('${stageId}','${it.id}')">×</button>` : ''}
+    </div>
+  `;
+}
+
+function renderStageItems(p, s){
+  const general = s.items.filter(it=>!it.trackId);
+  let html = general.map(it=>renderItemRow(s.id, it)).join('');
+  (p.tracks||[]).forEach(track=>{
+    const items = s.items.filter(it=>it.trackId===track.id);
+    if(items.length===0) return;
+    const done = items.filter(i=>i.done).length;
+    html += `
+      <div class="group-header">
+        <div class="group-name">${escapeHtml(track.name)}</div>
+        <div class="group-count">${done}/${items.length}</div>
+      </div>
+    `;
+    html += items.map(it=>renderItemRow(s.id, it)).join('');
+  });
+  return html;
+}
+
+function hydrateProjectPlaceholders(){
+  document.querySelectorAll('.project-card-placeholder').forEach(async (el)=>{
+    const id = el.dataset.id;
+    const p = await loadProject(id);
+    if(!p) return;
+    const pct = projectProgress(p);
+    const stageLabel = currentStageLabel(p);
+    const card = document.createElement('div');
+    card.className = 'project-card';
+    card.onclick = ()=>openProject(id);
+    card.innerHTML = `
+      <div class="pc-top">
+        <div>
+          <div class="pc-title">${escapeHtml(p.title)}</div>
+          ${p.artist ? `<div class="pc-artist">${escapeHtml(p.artist)}</div>` : ''}
+        </div>
+        <div class="pc-pct">${pct}%</div>
+      </div>
+      ${renderVU(pct)}
+      <div class="pc-stage-label">${escapeHtml(stageLabel)}</div>
+    `;
+    el.replaceWith(card);
+  });
+}
+
+function hydrateAlbumPlaceholders(){
+  document.querySelectorAll('.album-card-placeholder').forEach(async (el)=>{
+    const id = el.dataset.id;
+    const a = await loadAlbum(id);
+    if(!a) return;
+    const songs = await Promise.all((a.songIds||[]).map(sid=>loadProject(sid)));
+    const validSongs = songs.filter(Boolean);
+    let total=0, done=0;
+    validSongs.forEach(s=>{
+      (s.stages||[]).forEach(st=>st.items.forEach(it=>{ total++; if(it.done) done++; }));
+    });
+    const pct = total ? Math.round(done/total*100) : 0;
+    const badgeClass = a.type==='liste' ? 'type-liste' : (a.type==='single' ? 'type-single' : 'type-album');
+    const badgeLabel = a.type==='liste' ? 'Liste de titres' : (a.type==='single' ? 'Titre' : 'Album');
+    const displayName = a.artist ? `${escapeHtml(a.artist)} — ${escapeHtml(a.name)}` : escapeHtml(a.name);
+    const card = document.createElement('div');
+    card.className = 'album-card';
+    card.onclick = ()=>openAlbum(id);
+    card.innerHTML = `
+      <div class="pc-top">
+        <div>
+          <span class="album-badge ${badgeClass}">${badgeLabel}</span>
+          <div class="pc-title" style="margin-top:6px;">${displayName}</div>
+          <div class="album-count">${validSongs.length} titre${validSongs.length!==1?'s':''}</div>
+        </div>
+        <div class="pc-pct">${pct}%</div>
+      </div>
+      ${renderVU(pct)}
+    `;
+    el.replaceWith(card);
+  });
+}
+
+function renderSaveBar(full){
+  let html = `
+    <div class="save-bar">
+      <span class="save-chip ${saveStatus.kind}" id="save-chip">${escapeHtml(saveStatus.text)}</span>
+      <button class="btn" onclick="window.__saveNow()">💾 Sauvegarder</button>
+      ${full ? `
+        <button class="btn" onclick="window.__exportBackup()">⬇ Exporter</button>
+        <button class="btn" onclick="window.__triggerImport()">⬆ Restaurer</button>
+      ` : ''}
+    </div>
+  `;
+  if(full && Store.mode==='memory'){
+    html += `<div class="save-warning">La sauvegarde automatique ne fonctionne pas dans cet environnement. Ton travail sera perdu à la fermeture : utilise « Exporter » régulièrement pour conserver un fichier de sauvegarde, et « Restaurer » pour le recharger.</div>`;
+  }
+  return html;
+}
+
+function render(){
+  const app = document.getElementById('app');
+  if(state.view==='list'){
+    const standalone = state.projects.filter(p=>!p.albumId);
+    const hasContent = state.albums.length>0 || standalone.length>0;
+    let html = `
+      <div class="topbar">
+        <div class="brand"><h1>Studio Log</h1><span>${state.projects.length} titre${state.projects.length!==1?'s':''}</span></div>
+        ${hasContent ? `<button class="icon-btn ${state.editMode?'active':''}" onclick="window.__toggleEditMode()" aria-label="${state.editMode?'Terminer':'Modifier'}" title="${state.editMode?'Terminer':'Modifier'}">${state.editMode?'✓':'✎'}</button>` : ''}
+      </div>
+      ${renderSaveBar(true)}
+      ${state.editMode ? '' : `
+      <div class="action-row">
+        <button class="btn btn-amber" onclick="window.__toggleCreateForm()">+ Créer un projet</button>
+      </div>`}
+    `;
+    if(state.showCreateForm){
+      html += `
+        <div class="new-form">
+          <input id="cp-artist" placeholder="Nom de l’artiste" autofocus>
+          <input id="cp-name" placeholder="Nom du projet (album ou titre du morceau)">
+          <input id="cp-count" type="number" min="1" step="1" value="1" placeholder="Nombre de titres">
+          <div class="type-toggle" id="cp-type-toggle">
+            <button class="active" onclick="window.__setCreateType('album', this)">Album</button>
+            <button onclick="window.__setCreateType('liste', this)">Liste de titres</button>
+          </div>
+          <div class="tracks-hint" style="margin-bottom:8px;">Le type ne compte que si tu indiques plus d’un titre : ignoré pour un morceau seul.</div>
+          <div class="new-form-actions">
+            <button class="btn btn-ghost" onclick="window.__cancelCreateForm()">Annuler</button>
+            <button class="btn btn-amber" onclick="window.__submitCreateForm()">Créer</button>
+          </div>
+        </div>
+      `;
+    }
+
+    if(state.editMode){
+      const nSel = countSelected(state.selected);
+      html += nSel > 0 ? `
+        <div class="sel-bar">
+          <span class="sel-count">${nSel} sélectionné${nSel!==1?'s':''}</span>
+          <button class="btn btn-danger" onclick="window.__deleteSelectedOnHome()">🗑 Supprimer</button>
+        </div>
+      ` : `<div class="edit-hint">Modifie les noms dans les champs. Coche un élément pour faire apparaître la suppression.</div>`;
+      if(state.albums.length){
+        html += `<div class="section-label">Albums & listes de titres</div>`;
+        [...state.albums].sort((a,b)=>b.createdAt-a.createdAt).forEach(a=>{
+          const fallback = (albumCache[a.id] && albumCache[a.id].name) || '';
+          const shownName = a.name || fallback;
+          const shownArtist = a.artist || (albumCache[a.id] ? (albumCache[a.id].artist||'') : '');
+          html += `
+            <div class="edit-row">
+              <input type="checkbox" ${state.selected[a.id]?'checked':''} onchange="window.__toggleSel('${a.id}')">
+              <div class="edit-fields">
+                <input type="text" value="${escapeHtml(shownName)}" placeholder="Nom du projet" onchange="window.__renameAlbumInline('${a.id}','name',this.value)">
+                <input type="text" class="sub" value="${escapeHtml(shownArtist)}" placeholder="Artiste" onchange="window.__renameAlbumInline('${a.id}','artist',this.value)">
+              </div>
+            </div>
+          `;
+        });
+      }
+      if(standalone.length){
+        html += `<div class="section-label">Titres</div>`;
+        [...standalone].sort((a,b)=>b.createdAt-a.createdAt).forEach(p=>{
+          html += `
+            <div class="edit-row">
+              <input type="checkbox" ${state.selected[p.id]?'checked':''} onchange="window.__toggleSel('${p.id}')">
+              <div class="edit-fields">
+                <input type="text" value="${escapeHtml(p.title)}" placeholder="Titre" onchange="window.__renameSongInline('${p.id}',this.value)">
+                <input type="text" class="sub" value="${escapeHtml(p.artist||'')}" placeholder="Artiste" onchange="window.__renameStandaloneArtist('${p.id}',this.value)">
+              </div>
+            </div>
+          `;
+        });
+      }
+      app.innerHTML = html;
+      return;
+    }
+
+    if(!hasContent && !state.showCreateForm){
+      html += `<div class="empty"><p>Aucun morceau en cours.</p><p>Crée un projet pour démarrer : un morceau seul ou plusieurs titres à suivre ensemble.</p></div>`;
+    } else {
+      if(state.albums.length){
+        html += `<div class="section-label">Albums & listes de titres</div>`;
+        const sortedAlbums = [...state.albums].sort((a,b)=>b.createdAt-a.createdAt);
+        html += sortedAlbums.map(meta=>`<div class="album-card-placeholder" data-id="${meta.id}"></div>`).join('');
+      }
+      if(standalone.length){
+        html += `<div class="section-label">Titres</div>`;
+        const sortedStandalone = [...standalone].sort((a,b)=>b.createdAt-a.createdAt);
+        html += sortedStandalone.map(meta=>`<div class="project-card-placeholder" data-id="${meta.id}"></div>`).join('');
+      }
+    }
+    app.innerHTML = html;
+
+    hydrateAlbumPlaceholders();
+    hydrateProjectPlaceholders();
+
+    if(state.showCreateForm){
+      const t = document.getElementById('cp-artist');
+      if(t) t.focus();
+    }
+  } else if(state.view==='album' && state.currentAlbum){
+    const a = state.currentAlbum;
+    const badgeClass = a.type==='liste' ? 'type-liste' : (a.type==='single' ? 'type-single' : 'type-album');
+    const badgeLabel = a.type==='liste' ? 'Liste de titres' : (a.type==='single' ? 'Titre' : 'Album');
+    const albumDisplayName = a.artist ? `${escapeHtml(a.artist)} — ${escapeHtml(a.name)}` : escapeHtml(a.name);
+    let html = `
+      <div class="backrow">
+        <button class="btn btn-ghost" onclick="window.__backToListFromAlbum()">← Projets</button>
+        <span class="spacer"></span>
+        <button class="icon-btn ${state.albumEditMode?'active':''}" onclick="window.__toggleAlbumEditMode()" aria-label="${state.albumEditMode?'Terminer':'Modifier'}" title="${state.albumEditMode?'Terminer':'Modifier'}">${state.albumEditMode?'✓':'✎'}</button>
+      </div>
+      ${renderSaveBar(false)}
+      <div class="album-head">
+        <span class="album-badge ${badgeClass}">${badgeLabel}</span>
+        <h2>${albumDisplayName}</h2>
+        ${state.albumEditMode ? `
+        <div class="stage-manage" style="border:none;padding:0 0 12px;margin-bottom:0;">
+          <button class="btn btn-ghost btn-sm" onclick="window.__renameAlbum()">✎ Renommer le projet</button>
+          <button class="btn btn-ghost btn-sm btn-danger" onclick="window.__deleteAlbum()">🗑 Supprimer le projet</button>
+        </div>` : ''}
+        <div class="overall" id="album-overall">
+          <div class="overall-pct">…</div>
+          <div style="flex:1">${renderVU(0)}</div>
+        </div>
+      </div>
+      <div class="add-stage-block">
+    `;
+    if(state.showNewSongForm){
+      html += `
+        <div class="new-form">
+          <input id="new-song-title" placeholder="Titre du morceau" autofocus>
+          <input id="new-song-artist" placeholder="Artiste (optionnel)" value="${escapeHtml(a.artist||'')}">
+          <div class="new-form-actions">
+            <button class="btn btn-ghost" onclick="window.__cancelNewSongForm()">Annuler</button>
+            <button class="btn btn-amber" onclick="window.__submitNewSongForm()">Créer</button>
+          </div>
+        </div>
+      `;
+    } else {
+      html += `<button class="add-stage-btn" onclick="window.__toggleNewSongForm()">+ Ajouter un titre</button>`;
+    }
+    html += `</div>`;
+    if(state.albumEditMode) html = html.replace('<button class="add-stage-btn" onclick="window.__toggleNewSongForm()">+ Ajouter un titre</button>','');
+
+    if((a.songIds||[]).length===0 && !state.showNewSongForm){
+      const noun = a.type==='liste' ? 'cette liste' : (a.type==='single' ? 'ce projet' : 'cet album');
+      html += `<div class="empty"><p>Aucun titre dans ${noun} pour l’instant.</p><p>Ajoute le premier titre à suivre.</p></div>`;
+    } else if(state.albumEditMode){
+      const nSel = countSelected(state.albumSelected);
+      html += nSel > 0 ? `
+        <div class="sel-bar">
+          <span class="sel-count">${nSel} sélectionné${nSel!==1?'s':''}</span>
+          <button class="btn btn-danger" onclick="window.__deleteSelectedSongs()">🗑 Supprimer</button>
+        </div>
+      ` : `<div class="edit-hint">Renomme tes titres, réordonne-les avec les flèches, puis appuie sur ✓ en haut. Coche un titre pour faire apparaître la suppression.</div>`;
+      (a.songIds||[]).forEach((sid, i)=>{
+        const meta = state.projects.find(p=>p.id===sid);
+        if(!meta) return;
+        html += `
+          <div class="edit-row">
+            <input type="checkbox" ${state.albumSelected[sid]?'checked':''} onchange="window.__toggleAlbumSel('${sid}')">
+            <span class="edit-num">${i+1}</span>
+            <div class="edit-fields">
+              <input type="text" value="${escapeHtml(meta.title)}" placeholder="Titre du morceau" onchange="window.__renameSongInline('${sid}',this.value)">
+            </div>
+            <div class="edit-move">
+              <button onclick="window.__moveSong('${sid}',-1)" ${i===0?'disabled style="opacity:.3"':''}>▲</button>
+              <button onclick="window.__moveSong('${sid}',1)" ${i===(a.songIds.length-1)?'disabled style="opacity:.3"':''}>▼</button>
+            </div>
+          </div>
+        `;
+      });
+    } else {
+      html += (a.songIds||[]).map(sid=>`<div class="project-card-placeholder" data-id="${sid}"></div>`).join('');
+    }
+
+    app.innerHTML = html;
+    hydrateProjectPlaceholders();
+
+    (async ()=>{
+      const songs = await Promise.all((a.songIds||[]).map(sid=>loadProject(sid)));
+      let total=0, done=0;
+      songs.filter(Boolean).forEach(s=>{
+        (s.stages||[]).forEach(st=>st.items.forEach(it=>{ total++; if(it.done) done++; }));
+      });
+      const pct = total ? Math.round(done/total*100) : 0;
+      const overallEl = document.getElementById('album-overall');
+      if(overallEl) overallEl.innerHTML = `<div class="overall-pct">${pct}%</div><div style="flex:1">${renderVU(pct)}</div>`;
+    })();
+
+    if(state.showNewSongForm){
+      const el = document.getElementById('new-song-title');
+      if(el) el.focus();
+    }
+  } else if(state.view==='detail' && state.currentProject){
+    const p = state.currentProject;
+    const pct = projectProgress(p);
+    let html = `
+      <div class="backrow">
+        <button class="btn btn-ghost" onclick="window.__backFromDetail()">← ${p.albumId ? 'Album' : 'Projets'}</button>
+        <span class="spacer"></span>
+        <button class="icon-btn ${state.songEditMode?'active':''}" onclick="window.__toggleSongEditMode()" aria-label="${state.songEditMode?'Terminer':'Modifier'}" title="${state.songEditMode?'Terminer':'Modifier'}">${state.songEditMode?'✓':'✎'}</button>
+      </div>
+      ${(p.albumId && state.currentAlbumName) ? `<div class="album-breadcrumb" onclick="window.__backFromDetail()">↳ ${escapeHtml(state.currentAlbumName)}</div>` : ''}
+      ${renderSaveBar(false)}
+      <div class="detail-head">
+        <input class="title-input" value="${escapeHtml(p.title)}" onchange="window.__updateField('title', this.value)">
+        <input class="artist-input" value="${escapeHtml(p.artist)}" placeholder="Artiste" onchange="window.__updateField('artist', this.value)">
+        <div class="overall">
+          <div class="overall-pct">${pct}%</div>
+          <div style="flex:1">${renderVU(pct)}</div>
+        </div>
+      </div>
+    `;
+
+    const existingTrackNames = (p.tracks||[]).map(t=>t.name.toLowerCase());
+    const quickTracksLeft = QUICK_TRACKS.filter(n=>!existingTrackNames.includes(n.toLowerCase()));
+    html += `
+      <div class="tracks-card">
+        <div class="tracks-title">Pistes du morceau</div>
+        ${(p.tracks && p.tracks.length) ? `
+          <div class="tracks-chips">
+            ${p.tracks.map(t=>`
+              <div class="track-chip">
+                <span onclick="window.__renameTrack('${t.id}')">${escapeHtml(t.name)}</span>
+                ${state.songEditMode ? `<button onclick="window.__removeTrack('${t.id}')">×</button>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div class="tracks-hint">Ajoute les instruments et voix du morceau : les tâches d’enregistrement, d’édition et de mixage seront générées automatiquement pour chacun, dans l’ordre.</div>`}
+        ${quickTracksLeft.length ? `
+          <div class="tracks-quickadd">
+            ${quickTracksLeft.map(n=>`<button class="qa-btn" onclick="window.__addTrack('${n}')">+ ${n}</button>`).join('')}
+          </div>
+        ` : ''}
+        <div class="tracks-add-row">
+          <input type="text" placeholder="Autre piste (ex : Synthé, Percussions, Featuring…)" id="new-track-name" onkeydown="if(event.key==='Enter'){window.__addTrackFromInput()}">
+          <button onclick="window.__addTrackFromInput()">+</button>
+        </div>
+      </div>
+    `;
+
+    (p.stages||[]).forEach((s, idx)=>{
+      const {done,total} = stageProgress(s);
+      const isOpen = state.openStage === s.id;
+      const dotClass = total===0 ? '' : (done===total ? 'done' : (done>0 ? 'partial' : ''));
+      const isFirst = idx===0;
+      const isLast = idx===p.stages.length-1;
+      html += `
+        <div class="stage ${isOpen?'open':''}">
+          <div class="stage-head" onclick="window.__toggleStage('${s.id}')">
+            <div class="stage-name">
+              <div class="stage-dot ${dotClass}"></div>
+              <div class="stage-title">${escapeHtml(s.label)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="stage-count">${done}/${total}</div>
+              <div class="chev">▶</div>
+            </div>
+          </div>
+          <div class="stage-body">
+            ${state.songEditMode ? `<div class="stage-manage">
+              <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();window.__moveStage('${s.id}',-1)" ${isFirst?'disabled style="opacity:.35"':''}>↑ Monter</button>
+              <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();window.__moveStage('${s.id}',1)" ${isLast?'disabled style="opacity:.35"':''}>↓ Descendre</button>
+              <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();window.__renameStage('${s.id}')">✎ Renommer</button>
+              <button class="btn btn-ghost btn-sm btn-danger" onclick="event.stopPropagation();window.__deleteStage('${s.id}')">🗑 Supprimer la rubrique</button>
+            </div>` : ''}
+            ${renderStageItems(p, s)}
+            ${s.items.length===0 ? '<div style="font-size:12.5px;color:var(--text-faint);padding:8px 0;">Aucune tâche pour le moment.</div>' : ''}
+            <div class="add-item-row">
+              <input type="text" placeholder="Ajouter une tâche…" id="add-${s.id}" onkeydown="if(event.key==='Enter'){window.__addItem('${s.id}')}">
+              <button onclick="window.__addItem('${s.id}')">+</button>
+            </div>
+            <div class="notes-label">Notes</div>
+            <textarea placeholder="Notes sur cette étape…" onchange="window.__updateNotes('${s.id}', this.value)">${escapeHtml(s.notes||'')}</textarea>
+          </div>
+        </div>
+      `;
+    });
+
+    html += `<div class="add-stage-block">`;
+    if(state.showAddStage){
+      html += `
+        <div class="add-stage-form">
+          <input id="new-stage-name" placeholder="Nom de la rubrique (ex : Répétitions, Featuring...)" autofocus>
+          <div class="add-stage-actions">
+            <button class="btn btn-ghost" onclick="window.__cancelAddStage()">Annuler</button>
+            <button class="btn btn-amber" onclick="window.__submitAddStage()">Ajouter</button>
+          </div>
+        </div>
+      `;
+    } else {
+      html += `<button class="add-stage-btn" onclick="window.__toggleAddStage()">+ Ajouter une rubrique</button>`;
+    }
+    html += `</div>`;
+
+    html += `
+      ${state.songEditMode ? `
+      <div class="danger-zone">
+        <button class="btn btn-ghost btn-danger" onclick="window.__deleteProject()">🗑 Supprimer ce titre</button>
+      </div>` : ''}
+      <div class="footer-note">Pense à exporter une sauvegarde après une grosse session</div>
+    `;
+
+    app.innerHTML = html;
+
+    if(state.showAddStage){
+      const el = document.getElementById('new-stage-name');
+      if(el) el.focus();
+    }
+  }
+}
+
+window.__toggleCreateForm = ()=>{ state.showCreateForm = !state.showCreateForm; pendingCreateType='album'; render(); };
+window.__cancelCreateForm = ()=>{ state.showCreateForm = false; render(); };
+window.__setCreateType = (t, btnEl)=>{
+  pendingCreateType = t;
+  const toggle = document.getElementById('cp-type-toggle');
+  if(toggle){
+    [...toggle.querySelectorAll('button')].forEach(b=>b.classList.remove('active'));
+  }
+  if(btnEl) btnEl.classList.add('active');
+};
+window.__submitCreateForm = ()=>{
+  const artist = document.getElementById('cp-artist').value;
+  const name = document.getElementById('cp-name').value;
+  const count = document.getElementById('cp-count').value;
+  createDossier(artist, name, count, pendingCreateType);
+};
+window.__toggleNewForm = ()=>{ state.showNewForm = !state.showNewForm; if(state.showNewForm) state.showNewAlbumForm=false; render(); };
+window.__cancelNewForm = ()=>{ state.showNewForm = false; render(); };
+window.__submitNewForm = ()=>{
+  const t = document.getElementById('new-title').value;
+  const a = document.getElementById('new-artist').value;
+  createProject(t, a, null);
+};
+window.__toggleNewAlbumForm = ()=>{ state.showNewAlbumForm = !state.showNewAlbumForm; if(state.showNewAlbumForm){ state.newAlbumType='album'; state.showNewForm=false; } render(); };
+window.__cancelNewAlbumForm = ()=>{ state.showNewAlbumForm = false; render(); };
+window.__setAlbumType = (t)=>{ state.newAlbumType = t; render(); };
+window.__submitNewAlbumForm = ()=>{
+  const name = document.getElementById('new-album-name').value;
+  createAlbum(name, state.newAlbumType);
+};
+window.__backToListFromAlbum = backToListFromAlbum;
+window.__renameAlbum = renameAlbum;
+window.__deleteAlbum = deleteAlbum;
+window.__toggleNewSongForm = ()=>{ state.showNewSongForm = true; render(); };
+window.__cancelNewSongForm = ()=>{ state.showNewSongForm = false; render(); };
+window.__submitNewSongForm = ()=>{
+  const t = document.getElementById('new-song-title').value;
+  const a = document.getElementById('new-song-artist').value;
+  createProject(t, a, state.currentAlbumId);
+};
+window.__back = backToList;
+window.__backFromDetail = backFromDetail;
+window.__toggleStage = toggleStage;
+window.__toggleItem = toggleItem;
+window.__removeItem = removeItem;
+window.__addItem = (stageId)=>{
+  const input = document.getElementById('add-'+stageId);
+  addItem(stageId, input.value);
+  input.value='';
+};
+window.__updateNotes = updateNotes;
+window.__updateField = updateTitleField;
+window.__deleteProject = ()=>{
+  if(confirm('Supprimer ce projet et toutes ses données ?')){
+    deleteProject(state.currentId);
+  }
+};
+window.__toggleAddStage = ()=>{ state.showAddStage = true; render(); };
+window.__cancelAddStage = ()=>{ state.showAddStage = false; render(); };
+window.__submitAddStage = ()=>{
+  const el = document.getElementById('new-stage-name');
+  addStage(el.value);
+};
+window.__renameStage = renameStage;
+window.__deleteStage = deleteStage;
+window.__moveStage = moveStage;
+window.__addTrack = (name)=>{ addTrack(name); };
+window.__addTrackFromInput = ()=>{
+  const el = document.getElementById('new-track-name');
+  addTrack(el.value);
+  el.value='';
+};
+window.__removeTrack = removeTrack;
+window.__renameTrack = renameTrack;
+
+window.__toggleEditMode = ()=>{ state.editMode = !state.editMode; state.selected = {}; state.showCreateForm=false; render(); };
+window.__toggleSel = (id)=>{ state.selected[id] = !state.selected[id]; render(); };
+window.__deleteSelectedOnHome = deleteSelectedOnHome;
+window.__renameAlbumInline = renameAlbumInline;
+window.__renameSongInline = renameSongInline;
+window.__renameStandaloneArtist = renameStandaloneArtist;
+window.__toggleAlbumEditMode = ()=>{ state.albumEditMode = !state.albumEditMode; state.albumSelected = {}; state.showNewSongForm=false; render(); };
+window.__toggleAlbumSel = (id)=>{ state.albumSelected[id] = !state.albumSelected[id]; render(); };
+window.__deleteSelectedSongs = deleteSelectedSongs;
+window.__moveSong = moveSong;
+
+window.__toggleSongEditMode = ()=>{ state.songEditMode = !state.songEditMode; render(); };
+window.__saveNow = saveNow;
+window.__exportBackup = exportBackup;
+window.__triggerImport = ()=>{
+  const el = document.getElementById('import-file');
+  el.value = '';
+  el.click();
+};
+(function(){
+  const el = document.getElementById('import-file');
+  if(el){
+    el.addEventListener('change', (e)=>{
+      const f = e.target.files && e.target.files[0];
+      if(f) importBackup(f);
+    });
+  }
+})();
+
+init();
+</script>
+</body>
+</html>
