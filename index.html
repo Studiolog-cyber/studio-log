@@ -230,7 +230,7 @@
   .rep-counters > div{background:var(--surface);padding:9px 12px 8px;}
   .rep-counters b{display:block;font-family:var(--font-display);font-size:27px;font-weight:600;line-height:1.05;}
   .rep-counters span{font-family:var(--font-mono);font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-faint);}
-  .rep-counters .rep-count-pct b{color:var(--amber);}
+  .rep-counters .rep-count-bloque b{color:var(--red);}
 
   .rep-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
   .rep-filters input[type=search]{
@@ -1091,23 +1091,25 @@ function filterRegistreRows(rows, f){
   });
 }
 
-/* Résumé « 12 titres / 5 terminés / 4 en cours / 3 à produire » : les 6
-   états détaillés se regroupent en 3 pastilles pour rester lisibles d'un
-   coup d'œil ; le détail complet reste visible colonne État du tableau. */
+/* Résumé du registre : chaque titre compte dans EXACTEMENT une case, celle de
+   son p.etat réel — aucun regroupement. « À valider » et « Finalisation »
+   restent visibles colonne État du tableau mais n'ont pas de case dédiée ici :
+   ils ne comptent ni dans Terminés, ni dans En cours, ni ailleurs. */
 function registreCounts(rows){
-  let termine=0, aproduire=0;
+  let termine=0, encours=0, aproduire=0, bloque=0;
   rows.forEach(r=>{
     if(r.etat==='termine') termine++;
+    else if(r.etat==='encours') encours++;
     else if(r.etat==='aproduire') aproduire++;
+    else if(r.etat==='bloque') bloque++;
   });
-  return {total: rows.length, termine, aproduire, encours: rows.length-termine-aproduire};
+  return {total: rows.length, termine, encours, aproduire, bloque};
 }
 
 function registreControlsHTML(rows, filters, idPrefix, showCounters){
   const artists = [...new Set(rows.map(r=>r.artist).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   const albumsList = [...new Set(rows.map(r=>r.album).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
   const c = registreCounts(rows);
-  const pct = c.total ? Math.round(c.termine/c.total*100) : 0;
   const opt = (v,label,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${label}</option>`;
   return `
     ${showCounters ? `<div class="rep-counters">
@@ -1115,7 +1117,7 @@ function registreControlsHTML(rows, filters, idPrefix, showCounters){
       <div><b>${c.termine}</b><span>Terminés</span></div>
       <div><b>${c.encours}</b><span>En cours</span></div>
       <div><b>${c.aproduire}</b><span>À produire</span></div>
-      <div class="rep-count-pct"><b>${pct}%</b><span>Progression</span></div>
+      <div class="rep-count-bloque"><b>${c.bloque}</b><span>Bloqués</span></div>
     </div>` : ''}
     <div class="rep-filters">
       <input type="search" placeholder="🔎 Rechercher un titre" value="${escapeHtml(filters.q||'')}" oninput="window.__filterRegistre('${idPrefix}','q',this.value)">
@@ -1850,6 +1852,7 @@ function render(){
           <div><b>…</b><span>Terminés</span></div>
           <div><b>…</b><span>En cours</span></div>
           <div><b>…</b><span>À produire</span></div>
+          <div class="rep-count-bloque"><b>…</b><span>Bloqués</span></div>
         </div>
       </div>
       ${!state.albumEditMode ? `
@@ -1939,6 +1942,7 @@ function render(){
         <div><b>${c.termine}</b><span>Terminés</span></div>
         <div><b>${c.encours}</b><span>En cours</span></div>
         <div><b>${c.aproduire}</b><span>À produire</span></div>
+        <div class="rep-count-bloque"><b>${c.bloque}</b><span>Bloqués</span></div>
       `;
     })();
 
