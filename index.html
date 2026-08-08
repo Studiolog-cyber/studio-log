@@ -163,59 +163,102 @@
   .type-toggle button{flex:1;background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);border-radius:7px;padding:8px;font-size:12.5px;}
   .type-toggle button.active{border-color:var(--amber);color:var(--amber);background:rgba(226,163,61,0.08);}
 
-  /* ---- Répertoire : fiche par morceau (mesure/BPM/statut) + vue tableau par album ---- */
+  /* ---- Répertoire : fiche par morceau (mesure/BPM/état/validation/note) ---- */
   .rep-fields{display:flex;gap:10px;margin-bottom:10px;}
   .rep-fields input{flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--border);
     color:var(--text);border-radius:7px;padding:8px 10px;font-size:13px;font-family:var(--font-mono);}
-  .rep-status-toggle button{font-size:11.5px;padding:8px 4px;}
 
+  .etat-toggle{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+  .etat-toggle button{
+    flex:1 1 30%;background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);
+    border-radius:7px;padding:7px 4px;font-size:11.5px;white-space:nowrap;
+  }
+  /* Palette volontairement limitée aux trois accents déjà en place (ambre/teal/rouge)
+     plutôt qu'une couleur par état : on distingue par teinte ET intensité, pas par
+     un arc-en-ciel de six couleurs différentes. */
+  .etat-toggle button.active.etat-aproduire{border-color:var(--border);color:var(--text);background:var(--surface);}
+  .etat-toggle button.active.etat-encours{border-color:var(--amber);color:var(--amber);background:rgba(226,163,61,0.08);}
+  .etat-toggle button.active.etat-avalider{border-color:var(--amber);color:#2a1c07;background:var(--amber);}
+  .etat-toggle button.active.etat-finalisation{border-color:var(--teal);color:var(--teal);background:rgba(79,174,156,0.1);}
+  .etat-toggle button.active.etat-termine{border-color:var(--teal);color:#0c211d;background:var(--teal);}
+  .etat-toggle button.active.etat-bloque{border-color:var(--red);color:var(--red);background:rgba(209,97,74,0.1);}
+
+  .block-reason{font-size:12px;color:var(--red);background:rgba(209,97,74,0.08);
+    border:1px solid rgba(209,97,74,0.25);border-radius:7px;padding:8px 10px;margin-bottom:8px;cursor:pointer;}
+
+  .rep-secondary-row{display:flex;gap:8px;flex-wrap:wrap;}
+  .validated-toggle,.note-toggle{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);
+    border-radius:7px;padding:7px 10px;font-size:12px;flex:1;min-width:120px;text-align:left;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .validated-toggle.on{border-color:var(--teal);color:var(--teal);background:rgba(79,174,156,0.08);}
+
+  /* ---- Badges d'état compacts, réutilisés partout où l'état s'affiche en lecture ---- */
   .rep-badge{font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;
     padding:3px 7px;border-radius:4px;flex-shrink:0;display:inline-block;white-space:nowrap;}
-  .rep-badge.rep-draft{background:var(--surface-2);color:var(--text-faint);border:1px solid var(--border);}
-  .rep-badge.rep-validated{background:rgba(79,174,156,0.15);color:var(--teal);}
-  .rep-badge.rep-production{background:rgba(226,163,61,0.15);color:var(--amber);}
-  .rep-badge.rep-done{background:var(--teal);color:#0c211d;}
+  .rep-badge.etat-aproduire{background:var(--surface-2);color:var(--text-faint);border:1px solid var(--border);}
+  .rep-badge.etat-encours{background:rgba(226,163,61,0.15);color:var(--amber);}
+  .rep-badge.etat-avalider{background:var(--amber);color:#2a1c07;}
+  .rep-badge.etat-finalisation{background:rgba(79,174,156,0.15);color:var(--teal);}
+  .rep-badge.etat-termine{background:var(--teal);color:#0c211d;}
+  .rep-badge.etat-bloque{background:rgba(209,97,74,0.15);color:var(--red);}
 
-  .rep-row{display:flex;align-items:center;gap:10px;background:var(--surface);
-    border:1px solid var(--border-soft);border-radius:var(--radius);padding:12px 14px;
-    margin-bottom:8px;cursor:pointer;}
-  .rep-row:active{background:var(--surface-2);}
-  .rep-num{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);width:16px;flex-shrink:0;text-align:right;}
-  .rep-info{flex:1;min-width:0;}
-  .rep-title{font-weight:600;font-size:14px;}
-  .rep-meta{font-family:var(--font-mono);font-size:11px;color:var(--text-dim);margin-top:2px;}
+  /* ---- Barre de progression compacte, utilisée dans les cellules du tableau ---- */
+  .rep-bar-cell{display:flex;align-items:center;gap:6px;}
+  .rep-bar{width:44px;height:5px;border-radius:3px;background:var(--surface-2);flex-shrink:0;overflow:hidden;}
+  .rep-bar i{display:block;height:100%;background:var(--amber);border-radius:3px;}
+  .rep-bar-pct{font-family:var(--font-mono);font-size:11px;color:var(--text-dim);width:30px;flex-shrink:0;}
 
-  /* ---- Module Répertoire : vrai tableau, groupé par artiste puis par album ---- */
-  .rep-module-title{margin-bottom:18px;}
+  .rep-check{color:var(--teal);font-weight:600;}
+  .rep-nocheck{color:var(--text-faint);}
+  .rep-note-btn{background:none;border:none;color:var(--text-faint);font-size:14px;cursor:pointer;padding:2px;}
+  .rep-note-btn.has-note{color:var(--amber);}
+
+  /* ---- Module Registre : en-tête, compteurs, filtres, tableau ---- */
+  .rep-module-title{margin-bottom:16px;}
   .rep-module-title h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:0 0 4px;letter-spacing:0.01em;}
   .rep-module-sub{font-size:12.5px;color:var(--text-dim);}
-  .rep-artist-head{
-    font-family:var(--font-display);font-size:14px;font-weight:600;text-transform:uppercase;
-    letter-spacing:0.04em;color:var(--amber);margin:22px 0 8px;
+
+  .rep-counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:1px;
+    background:var(--border-soft);border:1px solid var(--border-soft);border-radius:var(--radius);
+    margin-bottom:14px;overflow:hidden;}
+  .rep-counters > div{background:var(--surface);padding:10px 12px;}
+  .rep-counters b{display:block;font-family:var(--font-display);font-size:20px;font-weight:500;line-height:1.1;}
+  .rep-counters span{font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-faint);}
+  .rep-counters .rep-count-pct b{color:var(--amber);}
+
+  .rep-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+  .rep-filters input[type=search]{
+    flex:2 1 160px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:7px;padding:8px 10px;font-size:13px;
   }
-  .rep-artist-head:first-of-type{margin-top:0;}
-  .rep-module-section{
-    background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);
-    padding:14px 14px 6px;margin-bottom:12px;
+  .rep-filters select{
+    flex:1 1 100px;background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);
+    border-radius:7px;padding:8px 8px;font-size:12px;
   }
-  .rep-module-album-name{font-weight:600;font-size:14.5px;margin-bottom:10px;}
-  .rep-table-wrap{overflow-x:auto;margin:0 -14px;padding:0 14px 8px;}
-  .rep-table{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed;}
-  .rep-table th{
+
+  .rep-table-wrap{overflow-x:auto;border:1px solid var(--border-soft);border-radius:var(--radius);background:var(--surface);}
+  .rep-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .rep-table thead th{
+    position:sticky;top:0;background:var(--surface-2);
     font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;
-    color:var(--text-faint);text-align:left;padding:0 8px 8px 0;border-bottom:1px solid var(--border);
+    color:var(--text-faint);text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);
     white-space:nowrap;
   }
-  .rep-table td{padding:9px 8px 9px 0;border-bottom:1px solid var(--border-soft);vertical-align:middle;}
+  .rep-table td{padding:10px;border-bottom:1px solid var(--border-soft);vertical-align:middle;white-space:nowrap;}
   .rep-table tbody tr{cursor:pointer;}
-  .rep-table tbody tr:active{background:var(--surface-2);}
+  .rep-table tbody tr:hover,.rep-table tbody tr:active{background:var(--surface-2);}
   .rep-table tbody tr:last-child td{border-bottom:none;}
-  .rep-table th:nth-child(1),.rep-table td:nth-child(1){width:22px;font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
-  .rep-table th:nth-child(3),.rep-table td:nth-child(3),
-  .rep-table th:nth-child(4),.rep-table td:nth-child(4){width:52px;font-family:var(--font-mono);font-size:11.5px;color:var(--text-dim);white-space:nowrap;}
-  .rep-table th:nth-child(5),.rep-table td:nth-child(5){width:76px;}
-  .rep-table td:nth-child(2){font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .rep-empty-row{color:var(--text-faint);font-size:12.5px;padding:10px 0;text-align:center;}
+  .rep-table td.rep-td-titre{font-weight:600;white-space:normal;}
+  .rep-table td.rep-td-num{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
+  .rep-table td.rep-td-mesure,.rep-table td.rep-td-bpm{font-family:var(--font-mono);font-size:11.5px;color:var(--text-dim);}
+  .rep-table td.rep-td-artist,.rep-table td.rep-td-album{color:var(--text-dim);font-size:12px;}
+  .rep-empty-row{color:var(--text-faint);font-size:12.5px;padding:16px 0;text-align:center;}
+
+  @media (min-width:820px){
+    .rep-module-wide{max-width:1080px;}
+  }
 
   .album-head h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:8px 0 12px;letter-spacing:0.01em;}
 
@@ -435,15 +478,35 @@ const TRACK_ITEM_GENERATORS = {
   mix: ()=>['Niveau / volume réglé','Égalisation (EQ)','Compression','Effets (reverb, delay, saturation…)','Automation','Validé dans le mix final']
 };
 
-/* Statut unique par morceau plutôt que trois cases indépendantes : évite les
-   combinaisons incohérentes (ex. « Finis » sans jamais avoir été validé) et
-   reflète l'ordre réel d'un morceau en studio. */
-const REP_STATUSES = [
-  {key:'draft', label:'À valider'},
-  {key:'validated', label:'Validé'},
-  {key:'production', label:'En cours'},
-  {key:'done', label:'Finis'}
+/* État administratif d'un morceau (Registre) : toujours choisi à la main,
+   jamais déduit de la progression — y compris « Bloqué », qui ne doit
+   jamais être suggéré automatiquement. Distinct de la Validation
+   (interrupteur séparé, voir p.validated) et de la Progression (calculée
+   par projectProgress, jamais stockée). */
+const ETATS = [
+  {key:'aproduire', label:'À produire', emoji:'🔵'},
+  {key:'encours', label:'En cours', emoji:'🟡'},
+  {key:'avalider', label:'À valider', emoji:'🟠'},
+  {key:'finalisation', label:'Finalisation', emoji:'🟣'},
+  {key:'termine', label:'Terminé', emoji:'🟢'},
+  {key:'bloque', label:'Bloqué', emoji:'🔴'}
 ];
+
+/* Migration sans perte de l'ancien champ p.repStatus (4 valeurs, déployé
+   avant l'introduction de ce schéma à 6 états + validation séparée).
+   Appelée une seule fois à la lecture ; n'écrit plus jamais repStatus. */
+function migrateLegacyEtat(p){
+  if(p.etat) return;
+  const map = {
+    draft: {etat:'aproduire', validated:false},
+    validated: {etat:'aproduire', validated:true},
+    production: {etat:'encours', validated:true},
+    done: {etat:'termine', validated:true}
+  };
+  const m = map[p.repStatus] || {etat:'aproduire', validated:false};
+  p.etat = m.etat;
+  if(p.validated === undefined) p.validated = m.validated;
+}
 
 let state = {
   view:'list', projects:[], albums:[],
@@ -453,6 +516,8 @@ let state = {
   showCreateForm:false,
   editMode:false, selected:{},
   albumEditMode:false, albumSelected:{}, showAlbumRepertoire:false,
+  registreRows:[], registreFilters:{q:'',artist:'',album:'',etat:'',validated:'',progress:''},
+  albumRegistreRows:[], albumRegistreFilters:{q:'',artist:'',album:'',etat:'',validated:'',progress:''},
   songEditMode:false,
   openStage:null, showAddStage:false
 };
@@ -545,7 +610,14 @@ async function loadProject(id){
   try{
     const v = await Store.get('project:'+id);
     const p = v ? JSON.parse(v) : null;
-    if(p) projectCache[id] = p;
+    if(p){
+      p.meter = p.meter || '';
+      p.bpm = p.bpm || '';
+      p.repNote = p.repNote || '';
+      p.blockReason = p.blockReason || '';
+      migrateLegacyEtat(p);
+      projectCache[id] = p;
+    }
     return p;
   }catch(e){ return null; }
 }
@@ -911,9 +983,6 @@ async function openProject(id){
     return;
   }
   p.tracks = p.tracks || [];
-  p.meter = p.meter || '';
-  p.bpm = p.bpm || '';
-  p.repStatus = p.repStatus || 'draft';
   state.currentProject = p;
   state.currentId = id;
   state.view = 'detail';
@@ -940,11 +1009,176 @@ function backToList(){
   render();
 }
 
-/* Module Répertoire : un second regard sur les mêmes données (mesure, BPM,
-   statut), en vrai tableau à en-têtes plutôt qu'en cartes compactes, groupé
-   par artiste puis par album — un « à part entière » distinct de la vue
-   rapide déjà présente sur la page de chaque album. */
-function openRepertoireModule(){
+/* ==================================================================
+   REGISTRE — vue administrative synthétique, distincte du module
+   Production (stages/items/tracks, non touché par tout ce bloc).
+   Une seule fonction de construction de lignes (registreRow), réutilisée
+   par la vue globale (tous artistes/albums) et par la vue d'un album
+   ouvert (filtrée à ses titres) — seule la présence des colonnes
+   Artiste/Album change selon le contexte.
+   ================================================================== */
+
+function registreRow(p, overrideArtist, albumName, albumId){
+  return {
+    id: p.id, title: p.title,
+    artist: overrideArtist!==undefined ? overrideArtist : p.artist,
+    album: albumName, albumId: albumId,
+    meter: p.meter, bpm: p.bpm,
+    validated: !!p.validated,
+    etat: p.etat || 'aproduire',
+    blockReason: p.blockReason || '',
+    repNote: p.repNote || '',
+    progress: projectProgress(p)
+  };
+}
+
+async function loadRegistreRowsGlobal(){
+  const rows = [];
+  for(const meta of state.albums){
+    const a = await loadAlbum(meta.id);
+    if(!a) continue;
+    for(const sid of (a.songIds||[])){
+      const p = await loadProject(sid);
+      if(p) rows.push(registreRow(p, meta.artist, meta.name, meta.id));
+    }
+  }
+  return rows;
+}
+
+async function loadRegistreRowsForAlbum(albumId){
+  const a = await loadAlbum(albumId);
+  if(!a) return [];
+  const rows = [];
+  for(const sid of (a.songIds||[])){
+    const p = await loadProject(sid);
+    if(p) rows.push(registreRow(p));
+  }
+  return rows;
+}
+
+function filterRegistreRows(rows, f){
+  const q = (f.q||'').trim().toLowerCase();
+  return rows.filter(r=>{
+    if(q && !r.title.toLowerCase().includes(q)) return false;
+    if(f.artist && (r.artist||'') !== f.artist) return false;
+    if(f.album && (r.album||'') !== f.album) return false;
+    if(f.etat && r.etat !== f.etat) return false;
+    if(f.validated==='oui' && !r.validated) return false;
+    if(f.validated==='non' && r.validated) return false;
+    if(f.progress==='0' && r.progress!==0) return false;
+    if(f.progress==='partiel' && !(r.progress>0 && r.progress<100)) return false;
+    if(f.progress==='100' && r.progress!==100) return false;
+    return true;
+  });
+}
+
+/* Résumé « 12 titres / 5 terminés / 4 en cours / 3 à produire » : les 6
+   états détaillés se regroupent en 3 pastilles pour rester lisibles d'un
+   coup d'œil ; le détail complet reste visible colonne État du tableau. */
+function registreCounts(rows){
+  let termine=0, aproduire=0;
+  rows.forEach(r=>{
+    if(r.etat==='termine') termine++;
+    else if(r.etat==='aproduire') aproduire++;
+  });
+  return {total: rows.length, termine, aproduire, encours: rows.length-termine-aproduire};
+}
+
+function registreControlsHTML(rows, filters, idPrefix, showCounters){
+  const artists = [...new Set(rows.map(r=>r.artist).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const albumsList = [...new Set(rows.map(r=>r.album).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const c = registreCounts(rows);
+  const pct = c.total ? Math.round(c.termine/c.total*100) : 0;
+  const opt = (v,label,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${label}</option>`;
+  return `
+    ${showCounters ? `<div class="rep-counters">
+      <div><b>${c.total}</b><span>Titres</span></div>
+      <div><b>${c.termine}</b><span>Terminés</span></div>
+      <div><b>${c.encours}</b><span>En cours</span></div>
+      <div><b>${c.aproduire}</b><span>À produire</span></div>
+      <div class="rep-count-pct"><b>${pct}%</b><span>Progression</span></div>
+    </div>` : ''}
+    <div class="rep-filters">
+      <input type="search" placeholder="🔎 Rechercher un titre" value="${escapeHtml(filters.q||'')}" oninput="window.__filterRegistre('${idPrefix}','q',this.value)">
+      ${artists.length>1 ? `<select onchange="window.__filterRegistre('${idPrefix}','artist',this.value)">
+        ${opt('','Artiste',filters.artist)}${artists.map(a=>opt(a,escapeHtml(a),filters.artist)).join('')}
+      </select>` : ''}
+      ${albumsList.length>1 ? `<select onchange="window.__filterRegistre('${idPrefix}','album',this.value)">
+        ${opt('','Album',filters.album)}${albumsList.map(a=>opt(a,escapeHtml(a),filters.album)).join('')}
+      </select>` : ''}
+      <select onchange="window.__filterRegistre('${idPrefix}','etat',this.value)">
+        ${opt('','État',filters.etat)}${ETATS.map(e=>opt(e.key,e.emoji+' '+e.label,filters.etat)).join('')}
+      </select>
+      <select onchange="window.__filterRegistre('${idPrefix}','validated',this.value)">
+        ${opt('','Validation',filters.validated)}${opt('oui','✓ Validé',filters.validated)}${opt('non','— Non validé',filters.validated)}
+      </select>
+      <select onchange="window.__filterRegistre('${idPrefix}','progress',this.value)">
+        ${opt('','Progression',filters.progress)}${opt('0','0 %',filters.progress)}${opt('partiel','En cours',filters.progress)}${opt('100','100 %',filters.progress)}
+      </select>
+    </div>
+  `;
+}
+
+function registreTableHTML(rows, showArtistAlbum, idPrefix){
+  const cols = showArtistAlbum
+    ? '<th>Artiste</th><th>Album</th><th>#</th><th>Titre</th><th>Mesure</th><th>BPM</th><th>Validation</th><th>Production</th><th>Progression</th><th>État</th><th>Notes</th>'
+    : '<th>#</th><th>Titre</th><th>Mesure</th><th>BPM</th><th>Validation</th><th>Production</th><th>Progression</th><th>État</th><th>Notes</th>';
+  return `
+    <div class="rep-table-wrap">
+      <table class="rep-table">
+        <thead><tr>${cols}</tr></thead>
+        <tbody id="${idPrefix}-tbody">${registreRowsHTML(rows, showArtistAlbum)}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function registreRowsHTML(rows, showArtistAlbum){
+  if(rows.length===0){
+    const n = showArtistAlbum ? 11 : 9;
+    return `<tr><td colspan="${n}" class="rep-empty-row">Aucun titre ne correspond.</td></tr>`;
+  }
+  return rows.map((r,i)=>{
+    const etat = ETATS.find(e=>e.key===r.etat) || ETATS[0];
+    const production = r.progress > 0;
+    return `
+      <tr onclick="window.__openProject('${r.id}')">
+        ${showArtistAlbum ? `<td class="rep-td-artist">${escapeHtml(r.artist||'—')}</td><td class="rep-td-album">${escapeHtml(r.album||'—')}</td>` : ''}
+        <td class="rep-td-num">${i+1}</td>
+        <td class="rep-td-titre">${escapeHtml(r.title)}</td>
+        <td class="rep-td-mesure">${escapeHtml(r.meter||'—')}</td>
+        <td class="rep-td-bpm">${escapeHtml(r.bpm?String(r.bpm):'—')}</td>
+        <td>${r.validated ? '<span class="rep-check">✓</span>' : '<span class="rep-nocheck">—</span>'}</td>
+        <td>${production ? '<span class="rep-check">✓</span>' : '<span class="rep-nocheck">—</span>'}</td>
+        <td><div class="rep-bar-cell"><div class="rep-bar"><i style="width:${r.progress}%"></i></div><span class="rep-bar-pct">${r.progress}%</span></div></td>
+        <td><span class="rep-badge etat-${etat.key}" ${r.etat==='bloque' && r.blockReason ? `title="${escapeHtml(r.blockReason)}"`:''}>${etat.emoji} ${etat.label}</span></td>
+        <td><button class="rep-note-btn ${r.repNote?'has-note':''}" onclick="event.stopPropagation();window.__editRepNote('${r.id}')" title="${r.repNote?escapeHtml(r.repNote):'Ajouter une note'}">📝</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+/* idPrefix distingue les deux instances possibles à l'écran : 'greg' pour
+   le Registre global (accueil), 'areg' pour le Registre d'un album ouvert —
+   chacune avec son propre état de filtres, sans interférence. */
+function filterRegistre(idPrefix, key, value){
+  const filters = idPrefix==='greg' ? state.registreFilters : state.albumRegistreFilters;
+  filters[key] = value;
+  if(key==='q'){
+    /* Ne reconstruire que le corps du tableau : un re-rendu complet ferait
+       perdre le focus du champ de recherche à chaque frappe. */
+    const rows = idPrefix==='greg' ? state.registreRows : state.albumRegistreRows;
+    const showArtistAlbum = idPrefix==='greg';
+    const tbody = document.getElementById(idPrefix+'-tbody');
+    if(tbody) tbody.innerHTML = registreRowsHTML(filterRegistreRows(rows, filters), showArtistAlbum);
+  } else {
+    render();
+  }
+}
+
+async function openRepertoireModule(){
+  state.registreRows = await loadRegistreRowsGlobal();
+  state.registreFilters = {q:'', artist:'', album:'', etat:'', validated:'', progress:''};
   state.view = 'repertoire';
   render();
 }
@@ -996,7 +1230,7 @@ async function createProject(title, artist, albumId){
     stages: defaultStages(),
     tracks: [],
     albumId: albumId || null,
-    meter: '', bpm: '', repStatus: 'draft'
+    meter: '', bpm: '', etat: 'aproduire', validated: false, repNote: '', blockReason: ''
   };
   state.projects.push({id:p.id, title:p.title, artist:p.artist, createdAt:p.createdAt, albumId:p.albumId});
   if(albumId && state.currentAlbum){
@@ -1063,7 +1297,7 @@ async function createDossier(artist, name, count, type){
       stages: defaultStages(),
       tracks: [],
       albumId: a.id,
-      meter: '', bpm: '', repStatus: 'draft'
+      meter: '', bpm: '', etat: 'aproduire', validated: false, repNote: '', blockReason: ''
     };
     songs.push(p);
     a.songIds.push(p.id);
@@ -1182,9 +1416,39 @@ async function syncIndexTitle(){
   }
 }
 
-async function setRepStatus(status){
-  state.currentProject.repStatus = status;
-  await saveProject(state.currentProject);
+async function setEtat(etat){
+  const p = state.currentProject;
+  p.etat = etat;
+  /* « Bloqué » est le seul état qui porte une raison ; on la demande tout de
+     suite, sans alourdir le tableau d'une case en permanence. On efface la
+     raison si on quitte « Bloqué », pour ne pas garder une info périmée. */
+  if(etat === 'bloque'){
+    const reason = prompt('Raison du blocage (optionnel)', p.blockReason || '');
+    if(reason !== null) p.blockReason = reason.trim();
+  } else {
+    p.blockReason = '';
+  }
+  await saveProject(p);
+  render();
+}
+
+async function toggleValidated(){
+  const p = state.currentProject;
+  p.validated = !p.validated;
+  await saveProject(p);
+  render();
+}
+
+async function editRepNote(id){
+  /* Utilisable depuis la fiche du titre (id implicite = state.currentProject)
+     ou directement depuis une ligne du Registre (id explicite), pour éditer
+     sans avoir à ouvrir le titre. */
+  const p = (state.currentProject && state.currentProject.id === id) ? state.currentProject : await loadProject(id);
+  if(!p) return;
+  const note = prompt('Note pour « '+p.title+' »', p.repNote || '');
+  if(note === null) return;
+  p.repNote = note.trim();
+  await saveProject(p);
   render();
 }
 
@@ -1342,56 +1606,6 @@ function hydrateProjectPlaceholders(){
   });
 }
 
-function hydrateRepertoirePlaceholders(){
-  document.querySelectorAll('.rep-row-placeholder').forEach(async (el)=>{
-    const id = el.dataset.id;
-    const num = el.dataset.num;
-    const p = await loadProject(id);
-    if(!p) return;
-    const status = REP_STATUSES.find(s=>s.key===(p.repStatus||'draft')) || REP_STATUSES[0];
-    const meta = [p.meter, p.bpm ? p.bpm+' BPM' : ''].filter(Boolean).join(' · ');
-    const row = document.createElement('div');
-    row.className = 'rep-row';
-    row.onclick = ()=>openProject(id);
-    row.innerHTML = `
-      <span class="rep-num">${num}</span>
-      <div class="rep-info">
-        <div class="rep-title">${escapeHtml(p.title)}</div>
-        <div class="rep-meta">${meta ? escapeHtml(meta) : '—'}</div>
-      </div>
-      <span class="rep-badge rep-${status.key}">${status.label}</span>
-    `;
-    el.replaceWith(row);
-  });
-}
-
-function hydrateRepertoireModule(){
-  document.querySelectorAll('.rep-tbody-placeholder').forEach(async (tbody)=>{
-    const albumId = tbody.dataset.id;
-    const a = await loadAlbum(albumId);
-    if(!a){ return; }
-    const songs = await Promise.all((a.songIds||[]).map(sid=>loadProject(sid)));
-    const valid = songs.filter(Boolean);
-    if(valid.length===0){
-      tbody.innerHTML = `<tr><td colspan="5" class="rep-empty-row">Aucun titre.</td></tr>`;
-      return;
-    }
-    valid.forEach((p,i)=>{
-      const status = REP_STATUSES.find(s=>s.key===(p.repStatus||'draft')) || REP_STATUSES[0];
-      const tr = document.createElement('tr');
-      tr.onclick = ()=>openProject(p.id);
-      tr.innerHTML = `
-        <td>${i+1}</td>
-        <td>${escapeHtml(p.title)}</td>
-        <td>${escapeHtml(p.meter||'—')}</td>
-        <td>${escapeHtml(p.bpm?String(p.bpm):'—')}</td>
-        <td><span class="rep-badge rep-${status.key}">${status.label}</span></td>
-      `;
-      tbody.appendChild(tr);
-    });
-  });
-}
-
 function hydrateAlbumPlaceholders(){
   document.querySelectorAll('.album-card-placeholder').forEach(async (el)=>{
     const id = el.dataset.id;
@@ -1450,7 +1664,7 @@ function render(){
     let html = `
       <div class="topbar">
         <div class="brand"><h1>Studio Log</h1><span>${state.projects.length} titre${state.projects.length!==1?'s':''}</span></div>
-        ${hasContent ? `<button class="icon-btn" onclick="window.__openRepertoireModule()" aria-label="Répertoire" title="Répertoire">📋</button>` : ''}
+        ${hasContent ? `<button class="icon-btn" onclick="window.__openRepertoireModule()" aria-label="Registre" title="Registre">📋</button>` : ''}
         ${(hasContent || state.editMode) ? `<button class="icon-btn ${state.editMode?'active':''}" onclick="window.__toggleEditMode()" aria-label="${state.editMode?'Terminer':'Modifier'}" title="${state.editMode?'Terminer':'Modifier'}">${state.editMode?'✓':'✎'}</button>` : ''}
       </div>
       ${renderSaveBar(true)}
@@ -1545,43 +1759,24 @@ function render(){
       if(t) t.focus();
     }
   } else if(state.view==='repertoire'){
-    const sorted = [...state.albums].sort((x,y)=>
-      (x.artist||'').localeCompare(y.artist||'', 'fr') || (x.name||'').localeCompare(y.name||'', 'fr')
+    const sortedRows = [...state.registreRows].sort((x,y)=>
+      (x.artist||'').localeCompare(y.artist||'','fr') || (x.album||'').localeCompare(y.album||'','fr') || (x.title||'').localeCompare(y.title||'','fr')
     );
-    let html = `
+    const filtered = filterRegistreRows(sortedRows, state.registreFilters);
+    const html = `
       <div class="backrow">
         <button class="btn btn-ghost" onclick="window.__back()">← Projets</button>
       </div>
       <div class="rep-module-title">
-        <h2>Répertoire</h2>
-        <div class="rep-module-sub">Mesure, BPM et statut de chaque titre — par artiste, puis par album.</div>
+        <h2>Registre des titres</h2>
+        <div class="rep-module-sub">Vue administrative du catalogue complet — clique un titre pour ouvrir sa Production.</div>
       </div>
+      ${state.registreRows.length===0
+        ? `<div class="empty"><p>Aucun album pour l’instant.</p><p>Crée un projet pour démarrer ton registre.</p></div>`
+        : registreControlsHTML(sortedRows, state.registreFilters, 'greg', true) + registreTableHTML(filtered, true, 'greg')
+      }
     `;
-    if(sorted.length===0){
-      html += `<div class="empty"><p>Aucun album pour l’instant.</p><p>Crée un projet pour démarrer ton répertoire.</p></div>`;
-    } else {
-      let lastArtist = null;
-      sorted.forEach(meta=>{
-        const artistLabel = meta.artist || 'Artiste non renseigné';
-        if(artistLabel !== lastArtist){
-          html += `<div class="rep-artist-head">${escapeHtml(artistLabel)}</div>`;
-          lastArtist = artistLabel;
-        }
-        html += `
-          <div class="rep-module-section">
-            <div class="rep-module-album-name">${escapeHtml(meta.name)}</div>
-            <div class="rep-table-wrap">
-              <table class="rep-table">
-                <thead><tr><th>N°</th><th>Titre</th><th>Mesure</th><th>BPM</th><th>Statut</th></tr></thead>
-                <tbody class="rep-tbody-placeholder" data-id="${meta.id}"></tbody>
-              </table>
-            </div>
-          </div>
-        `;
-      });
-    }
     app.innerHTML = html;
-    hydrateRepertoireModule();
   } else if(state.view==='album' && state.currentAlbum){
     const a = state.currentAlbum;
     const badgeClass = a.type==='liste' ? 'type-liste' : (a.type==='single' ? 'type-single' : 'type-album');
@@ -1596,7 +1791,6 @@ function render(){
       <div class="backrow">
         <button class="btn btn-ghost" onclick="window.__backToListFromAlbum()">← Projets</button>
         <span class="spacer"></span>
-        <button class="icon-btn ${state.showAlbumRepertoire?'active':''}" onclick="window.__toggleAlbumRepertoire()" aria-label="Répertoire" title="Répertoire">📋</button>
         <button class="icon-btn ${state.albumEditMode?'active':''}" onclick="window.__toggleAlbumEditMode()" aria-label="${state.albumEditMode?'Terminer':'Modifier'}" title="${state.albumEditMode?'Terminer':'Modifier'}">${state.albumEditMode?'✓':'✎'}</button>
       </div>
       ${renderSaveBar(false)}
@@ -1612,12 +1806,23 @@ function render(){
           <div class="overall-pct">…</div>
           <div style="flex:1">${renderVU(0)}</div>
         </div>
+        <div class="rep-counters" id="album-counters">
+          <div><b>${(a.songIds||[]).length}</b><span>Titres</span></div>
+          <div><b>…</b><span>Terminés</span></div>
+          <div><b>…</b><span>En cours</span></div>
+          <div><b>…</b><span>À produire</span></div>
+        </div>
       </div>
-      ${(!state.albumEditMode && provisoires > 0) ? `<div class="edit-hint">${provisoires} titre${provisoires>1?'s':''} porte${provisoires>1?'nt':''} encore un nom provisoire. Touche ✎ pour les renommer.</div>` : ''}
+      ${!state.albumEditMode ? `
+      <div class="type-toggle">
+        <button class="${state.showAlbumRepertoire?'active':''}" onclick="window.__toggleAlbumRepertoire(true)">📋 Registre</button>
+        <button class="${!state.showAlbumRepertoire?'active':''}" onclick="window.__toggleAlbumRepertoire(false)">🎛 Production</button>
+      </div>` : ''}
+      ${(!state.albumEditMode && provisoires > 0) ? `<div class="edit-hint">${provisoires} titre${provisoires>1?'s':''} porte${provisoires>1?'nt':''} encore un nom provisoire.</div>` : ''}
       <div class="add-stage-block">
     `;
     if(state.showAlbumRepertoire){
-      /* Rien à ajouter depuis la vue répertoire : c'est une vue de lecture,
+      /* Rien à ajouter depuis le Registre : c'est une vue de lecture,
          l'édition se fait toujours depuis la fiche de chaque titre. */
     } else if(state.showNewSongForm){
       html += `
@@ -1640,7 +1845,8 @@ function render(){
       const noun = a.type==='liste' ? 'cette liste' : (a.type==='single' ? 'ce projet' : 'cet album');
       html += `<div class="empty"><p>Aucun titre dans ${noun} pour l’instant.</p><p>Ajoute le premier titre à suivre.</p></div>`;
     } else if(state.showAlbumRepertoire){
-      html += (a.songIds||[]).map((sid,i)=>`<div class="rep-row-placeholder" data-id="${sid}" data-num="${i+1}"></div>`).join('');
+      const filtered = filterRegistreRows(state.albumRegistreRows, state.albumRegistreFilters);
+      html += registreControlsHTML(state.albumRegistreRows, state.albumRegistreFilters, 'areg', false) + registreTableHTML(filtered, false, 'areg');
     } else if(state.albumEditMode){
       const nSel = countSelected(state.albumSelected);
       html += nSel > 0 ? `
@@ -1672,17 +1878,29 @@ function render(){
 
     app.innerHTML = html;
     hydrateProjectPlaceholders();
-    hydrateRepertoirePlaceholders();
 
     (async ()=>{
       const songs = await Promise.all((a.songIds||[]).map(sid=>loadProject(sid)));
+      const valid = songs.filter(Boolean);
       let total=0, done=0;
-      songs.filter(Boolean).forEach(s=>{
+      valid.forEach(s=>{
         (s.stages||[]).forEach(st=>st.items.forEach(it=>{ total++; if(it.done) done++; }));
       });
       const pct = total ? Math.round(done/total*100) : 0;
       const overallEl = document.getElementById('album-overall');
       if(overallEl) overallEl.innerHTML = `<div class="overall-pct">${pct}%</div><div style="flex:1">${renderVU(pct)}</div>`;
+
+      /* Compteurs de l'en-tête : toujours à jour, jamais stockés séparément —
+         recalculés depuis les mêmes titres à chaque ouverture de l'album. */
+      const rows = valid.map(s=>registreRow(s));
+      const c = registreCounts(rows);
+      const countersEl = document.getElementById('album-counters');
+      if(countersEl) countersEl.innerHTML = `
+        <div><b>${c.total}</b><span>Titres</span></div>
+        <div><b>${c.termine}</b><span>Terminés</span></div>
+        <div><b>${c.encours}</b><span>En cours</span></div>
+        <div><b>${c.aproduire}</b><span>À produire</span></div>
+      `;
     })();
 
     if(state.showNewSongForm){
@@ -1714,8 +1932,13 @@ function render(){
           <input type="text" placeholder="Mesure (ex : 4/4)" value="${escapeHtml(p.meter||'')}" onchange="window.__updateField('meter', this.value)">
           <input type="number" inputmode="numeric" placeholder="BPM" value="${escapeHtml(String(p.bpm||''))}" onchange="window.__updateField('bpm', this.value)">
         </div>
-        <div class="type-toggle rep-status-toggle">
-          ${REP_STATUSES.map(s=>`<button class="${(p.repStatus||'draft')===s.key?'active':''}" onclick="window.__setRepStatus('${s.key}')">${s.label}</button>`).join('')}
+        <div class="etat-toggle">
+          ${ETATS.map(s=>`<button class="${p.etat===s.key?'active':''} etat-${s.key}" onclick="window.__setEtat('${s.key}')">${s.emoji} ${s.label}</button>`).join('')}
+        </div>
+        ${p.etat==='bloque' ? `<div class="block-reason" onclick="window.__setEtat('bloque')">🔴 ${p.blockReason ? escapeHtml(p.blockReason) : 'Toucher pour préciser la raison du blocage'}</div>` : ''}
+        <div class="rep-secondary-row">
+          <button class="validated-toggle ${p.validated?'on':''}" onclick="window.__toggleValidated()">${p.validated?'✓ Validé':'— Non validé'}</button>
+          <button class="note-toggle" onclick="window.__editRepNote('${p.id}')">📝 ${p.repNote ? escapeHtml(p.repNote.length>26?p.repNote.slice(0,26)+'…':p.repNote) : 'Ajouter une note'}</button>
         </div>
       </div>
     `;
@@ -1901,8 +2124,20 @@ window.__renameAlbumInline = renameAlbumInline;
 window.__renameSongInline = renameSongInline;
 window.__renameStandaloneArtist = renameStandaloneArtist;
 window.__toggleAlbumEditMode = ()=>{ state.albumEditMode = !state.albumEditMode; state.albumSelected = {}; state.showNewSongForm=false; if(state.albumEditMode) state.showAlbumRepertoire=false; render(); };
-window.__toggleAlbumRepertoire = ()=>{ state.showAlbumRepertoire = !state.showAlbumRepertoire; if(state.showAlbumRepertoire){ state.albumEditMode=false; state.albumSelected={}; state.showNewSongForm=false; } render(); };
-window.__setRepStatus = setRepStatus;
+window.__toggleAlbumRepertoire = async (show)=>{
+  state.showAlbumRepertoire = show;
+  if(show){
+    state.albumEditMode=false; state.albumSelected={}; state.showNewSongForm=false;
+    state.albumRegistreFilters = {q:'',artist:'',album:'',etat:'',validated:'',progress:''};
+    state.albumRegistreRows = state.currentAlbum ? await loadRegistreRowsForAlbum(state.currentAlbum.id) : [];
+  }
+  render();
+};
+window.__setEtat = setEtat;
+window.__toggleValidated = toggleValidated;
+window.__editRepNote = editRepNote;
+window.__openProject = openProject;
+window.__filterRegistre = filterRegistre;
 window.__toggleAlbumSel = (id)=>{ state.albumSelected[id] = !state.albumSelected[id]; render(); };
 window.__deleteSelectedSongs = deleteSelectedSongs;
 window.__moveSong = moveSong;
