@@ -178,9 +178,9 @@
      un arc-en-ciel de six couleurs différentes. */
   .etat-toggle button.active.etat-aproduire{border-color:var(--border);color:var(--text);background:var(--surface);}
   .etat-toggle button.active.etat-encours{border-color:var(--amber);color:var(--amber);background:rgba(226,163,61,0.08);}
-  .etat-toggle button.active.etat-avalider{border-color:var(--amber);color:#2a1c07;background:var(--amber);}
+  .etat-toggle button.active.etat-avalider{border-color:var(--amber);color:var(--amber);background:rgba(226,163,61,0.16);}
   .etat-toggle button.active.etat-finalisation{border-color:var(--teal);color:var(--teal);background:rgba(79,174,156,0.1);}
-  .etat-toggle button.active.etat-termine{border-color:var(--teal);color:#0c211d;background:var(--teal);}
+  .etat-toggle button.active.etat-termine{border-color:var(--teal);color:var(--teal);background:rgba(79,174,156,0.16);}
   .etat-toggle button.active.etat-bloque{border-color:var(--red);color:var(--red);background:rgba(209,97,74,0.1);}
 
   .block-reason{font-size:12px;color:var(--red);background:rgba(209,97,74,0.08);
@@ -194,15 +194,17 @@
   }
   .validated-toggle.on{border-color:var(--teal);color:var(--teal);background:rgba(79,174,156,0.08);}
 
-  /* ---- Badges d'état compacts, réutilisés partout où l'état s'affiche en lecture ---- */
-  .rep-badge{font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;
-    padding:3px 7px;border-radius:4px;flex-shrink:0;display:inline-block;white-space:nowrap;}
+  /* ---- Badges d'état compacts, réutilisés partout où l'état s'affiche en lecture ----
+     Palette volontairement discrète : uniquement des teintes (jamais de remplissage
+     plein), y compris pour Bloqué — aucun état ne doit « crier » plus qu'un autre. */
+  .rep-badge{font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.05em;
+    padding:4px 8px;border-radius:4px;flex-shrink:0;display:inline-block;white-space:nowrap;}
   .rep-badge.etat-aproduire{background:var(--surface-2);color:var(--text-faint);border:1px solid var(--border);}
-  .rep-badge.etat-encours{background:rgba(226,163,61,0.15);color:var(--amber);}
-  .rep-badge.etat-avalider{background:var(--amber);color:#2a1c07;}
-  .rep-badge.etat-finalisation{background:rgba(79,174,156,0.15);color:var(--teal);}
-  .rep-badge.etat-termine{background:var(--teal);color:#0c211d;}
-  .rep-badge.etat-bloque{background:rgba(209,97,74,0.15);color:var(--red);}
+  .rep-badge.etat-encours{background:rgba(226,163,61,0.14);color:var(--amber);}
+  .rep-badge.etat-avalider{background:rgba(226,163,61,0.22);color:var(--amber);}
+  .rep-badge.etat-finalisation{background:rgba(79,174,156,0.14);color:var(--teal);}
+  .rep-badge.etat-termine{background:rgba(79,174,156,0.22);color:var(--teal);}
+  .rep-badge.etat-bloque{background:rgba(209,97,74,0.14);color:var(--red);}
 
   /* ---- Barre de progression compacte, utilisée dans les cellules du tableau ---- */
   .rep-bar-cell{display:flex;align-items:center;gap:6px;}
@@ -216,19 +218,21 @@
   .rep-note-btn.has-note{color:var(--amber);}
 
   /* ---- Module Registre : en-tête, compteurs, filtres, tableau ---- */
-  .rep-module-title{margin-bottom:16px;}
-  .rep-module-title h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:0 0 4px;letter-spacing:0.01em;}
+  .rep-module-title{margin-bottom:12px;}
+  .rep-module-title h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:0 0 3px;letter-spacing:0.01em;}
   .rep-module-sub{font-size:12.5px;color:var(--text-dim);}
 
+  /* Chiffre dominant, libellé effacé — la hiérarchie doit se lire d'un coup d'œil,
+     sans pour autant gonfler la hauteur du bloc. */
   .rep-counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:1px;
     background:var(--border-soft);border:1px solid var(--border-soft);border-radius:var(--radius);
-    margin-bottom:14px;overflow:hidden;}
-  .rep-counters > div{background:var(--surface);padding:10px 12px;}
-  .rep-counters b{display:block;font-family:var(--font-display);font-size:20px;font-weight:500;line-height:1.1;}
-  .rep-counters span{font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-faint);}
+    margin-bottom:10px;overflow:hidden;}
+  .rep-counters > div{background:var(--surface);padding:9px 12px 8px;}
+  .rep-counters b{display:block;font-family:var(--font-display);font-size:27px;font-weight:600;line-height:1.05;}
+  .rep-counters span{font-family:var(--font-mono);font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-faint);}
   .rep-counters .rep-count-pct b{color:var(--amber);}
 
-  .rep-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+  .rep-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
   .rep-filters input[type=search]{
     flex:2 1 160px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);
     border-radius:7px;padding:8px 10px;font-size:13px;
@@ -238,26 +242,37 @@
     border-radius:7px;padding:8px 8px;font-size:12px;
   }
 
+  /* Le tableau respire un peu plus ; le Titre domine visuellement (plus grand,
+     largeur non contrainte) pendant que les colonnes techniques restent compactes. */
   .rep-table-wrap{overflow-x:auto;border:1px solid var(--border-soft);border-radius:var(--radius);background:var(--surface);}
   .rep-table{width:100%;border-collapse:collapse;font-size:12.5px;}
   .rep-table thead th{
     position:sticky;top:0;background:var(--surface-2);
-    font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;
-    color:var(--text-faint);text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);
+    font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--text-dim);text-align:left;padding:11px 12px;border-bottom:1px solid var(--border);
     white-space:nowrap;
   }
-  .rep-table td{padding:10px;border-bottom:1px solid var(--border-soft);vertical-align:middle;white-space:nowrap;}
+  .rep-table td{padding:13px 12px;border-bottom:1px solid var(--border-soft);vertical-align:middle;white-space:nowrap;}
   .rep-table tbody tr{cursor:pointer;}
   .rep-table tbody tr:hover,.rep-table tbody tr:active{background:var(--surface-2);}
   .rep-table tbody tr:last-child td{border-bottom:none;}
-  .rep-table td.rep-td-titre{font-weight:600;white-space:normal;}
+  .rep-table td.rep-td-titre{font-weight:600;font-size:13.5px;white-space:normal;min-width:160px;}
   .rep-table td.rep-td-num{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
   .rep-table td.rep-td-mesure,.rep-table td.rep-td-bpm{font-family:var(--font-mono);font-size:11.5px;color:var(--text-dim);}
   .rep-table td.rep-td-artist,.rep-table td.rep-td-album{color:var(--text-dim);font-size:12px;}
   .rep-empty-row{color:var(--text-faint);font-size:12.5px;padding:16px 0;text-align:center;}
 
-  @media (min-width:820px){
-    .rep-module-wide{max-width:1080px;}
+  /* Vue globale : séparation visuelle entre artistes/albums sans dupliquer
+     Artiste/Album sur chaque ligne quand ils se répètent (registre administratif,
+     pas un CSV brut). */
+  .rep-table tbody tr.rep-artist-start td{border-top:2px solid var(--amber-dim);}
+  .rep-table tbody tr.rep-album-start:not(.rep-artist-start) td{border-top:1px solid var(--border);}
+
+  /* Le Registre exploite davantage la largeur sur desktop/paysage — sans
+     toucher au reste de l'app (#app garde 720px partout ailleurs), et sans
+     construire la sidebar du Lot 3. */
+  @media (min-width:900px){
+    #app.app-registre{max-width:1180px;}
   }
 
   .album-head h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:8px 0 12px;letter-spacing:0.01em;}
@@ -279,8 +294,12 @@
   }
   .detail-head input.artist-input:focus{outline:none;}
 
-  .overall{display:flex;align-items:center;gap:10px;margin:14px 0 4px;}
+  .overall{display:flex;align-items:center;gap:10px;margin:12px 0 4px;}
   .overall-pct{font-family:var(--font-mono);font-size:14px;color:var(--amber);min-width:40px;}
+  /* Progression d'un album : traitement « chiffre héro », plus immédiatement
+     lisible que le même composant réutilisé ailleurs (fiche titre). */
+  .album-head .overall{margin:10px 0 8px;}
+  .album-head .overall-pct{font-family:var(--font-display);font-size:34px;font-weight:600;min-width:auto;}
 
   .stage{
     border:1px solid var(--border-soft);
@@ -1138,13 +1157,26 @@ function registreRowsHTML(rows, showArtistAlbum){
     const n = showArtistAlbum ? 11 : 9;
     return `<tr><td colspan="${n}" class="rep-empty-row">Aucun titre ne correspond.</td></tr>`;
   }
-  return rows.map((r,i)=>{
+  let lastArtist = null, lastAlbum = null, num = 0;
+  return rows.map((r)=>{
     const etat = ETATS.find(e=>e.key===r.etat) || ETATS[0];
     const production = r.progress > 0;
+
+    /* Registre administratif, pas un CSV brut : un nouvel artiste ou un nouvel
+       album redémarre la numérotation et marque une séparation visuelle ; à
+       l'intérieur d'un même groupe, Artiste/Album ne sont pas répétés à chaque ligne. */
+    const artistStart = showArtistAlbum && r.artist !== lastArtist;
+    const albumStart = showArtistAlbum && (artistStart || r.album !== lastAlbum);
+    if(albumStart) num = 0;
+    num++;
+    lastArtist = r.artist; lastAlbum = r.album;
+
+    const rowClass = [artistStart && 'rep-artist-start', albumStart && 'rep-album-start'].filter(Boolean).join(' ');
+
     return `
-      <tr onclick="window.__openProject('${r.id}')">
-        ${showArtistAlbum ? `<td class="rep-td-artist">${escapeHtml(r.artist||'—')}</td><td class="rep-td-album">${escapeHtml(r.album||'—')}</td>` : ''}
-        <td class="rep-td-num">${i+1}</td>
+      <tr class="${rowClass}" onclick="window.__openProject('${r.id}')">
+        ${showArtistAlbum ? `<td class="rep-td-artist">${artistStart ? escapeHtml(r.artist||'—') : ''}</td><td class="rep-td-album">${albumStart ? escapeHtml(r.album||'—') : ''}</td>` : ''}
+        <td class="rep-td-num">${num}</td>
         <td class="rep-td-titre">${escapeHtml(r.title)}</td>
         <td class="rep-td-mesure">${escapeHtml(r.meter||'—')}</td>
         <td class="rep-td-bpm">${escapeHtml(r.bpm?String(r.bpm):'—')}</td>
@@ -1177,7 +1209,14 @@ function filterRegistre(idPrefix, key, value){
 }
 
 async function openRepertoireModule(){
-  state.registreRows = await loadRegistreRowsGlobal();
+  const rows = await loadRegistreRowsGlobal();
+  /* Trié une seule fois ici : state.registreRows reste dans cet ordre partout,
+     y compris pour le rendu partiel de la recherche en direct (filterRegistre),
+     qui ne doit pas avoir à re-trier lui-même. */
+  rows.sort((x,y)=>
+    (x.artist||'').localeCompare(y.artist||'','fr') || (x.album||'').localeCompare(y.album||'','fr') || (x.title||'').localeCompare(y.title||'','fr')
+  );
+  state.registreRows = rows;
   state.registreFilters = {q:'', artist:'', album:'', etat:'', validated:'', progress:''};
   state.view = 'repertoire';
   render();
@@ -1658,6 +1697,9 @@ function renderSaveBar(full){
 
 function render(){
   const app = document.getElementById('app');
+  /* Le Registre profite de plus de largeur sur desktop (voir #app.app-registre) ;
+     partout ailleurs, l'app garde sa colonne centrale habituelle. */
+  app.className = (state.view==='repertoire' || (state.view==='album' && state.showAlbumRepertoire)) ? 'app-registre' : '';
   if(state.view==='list'){
     const standalone = state.projects.filter(p=>!p.albumId);
     const hasContent = state.albums.length>0 || standalone.length>0;
@@ -1759,10 +1801,7 @@ function render(){
       if(t) t.focus();
     }
   } else if(state.view==='repertoire'){
-    const sortedRows = [...state.registreRows].sort((x,y)=>
-      (x.artist||'').localeCompare(y.artist||'','fr') || (x.album||'').localeCompare(y.album||'','fr') || (x.title||'').localeCompare(y.title||'','fr')
-    );
-    const filtered = filterRegistreRows(sortedRows, state.registreFilters);
+    const filtered = filterRegistreRows(state.registreRows, state.registreFilters);
     const html = `
       <div class="backrow">
         <button class="btn btn-ghost" onclick="window.__back()">← Projets</button>
@@ -1773,7 +1812,7 @@ function render(){
       </div>
       ${state.registreRows.length===0
         ? `<div class="empty"><p>Aucun album pour l’instant.</p><p>Crée un projet pour démarrer ton registre.</p></div>`
-        : registreControlsHTML(sortedRows, state.registreFilters, 'greg', true) + registreTableHTML(filtered, true, 'greg')
+        : registreControlsHTML(state.registreRows, state.registreFilters, 'greg', true) + registreTableHTML(filtered, true, 'greg')
       }
     `;
     app.innerHTML = html;
@@ -1818,7 +1857,7 @@ function render(){
         <button class="${state.showAlbumRepertoire?'active':''}" onclick="window.__toggleAlbumRepertoire(true)">📋 Registre</button>
         <button class="${!state.showAlbumRepertoire?'active':''}" onclick="window.__toggleAlbumRepertoire(false)">🎛 Production</button>
       </div>` : ''}
-      ${(!state.albumEditMode && provisoires > 0) ? `<div class="edit-hint">${provisoires} titre${provisoires>1?'s':''} porte${provisoires>1?'nt':''} encore un nom provisoire.</div>` : ''}
+      ${(!state.albumEditMode && provisoires > 0) ? `<div class="edit-hint">⚠️ ${provisoires} titre${provisoires>1?'s':''} porte${provisoires>1?'nt':''} encore un nom provisoire.</div>` : ''}
       <div class="add-stage-block">
     `;
     if(state.showAlbumRepertoire){
