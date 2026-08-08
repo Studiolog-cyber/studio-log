@@ -301,32 +301,54 @@
   .album-head .overall{margin:10px 0 8px;}
   .album-head .overall-pct{font-family:var(--font-display);font-size:34px;font-weight:600;min-width:auto;}
 
-  .stage{
-    border:1px solid var(--border-soft);
-    border-radius:var(--radius);
-    margin-bottom:10px;
-    overflow:hidden;
-    background:var(--surface);
+  /* ---- Production : grille de cartes d'étapes (tableau de bord du titre) ---- */
+  .stage-grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+    gap:10px;margin-bottom:16px;
   }
-  .stage-head{
-    display:flex;align-items:center;justify-content:space-between;
-    padding:13px 14px;cursor:pointer;
-    gap:10px;
+  .stage-card{
+    background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:8px;
   }
-  .stage-name{display:flex;align-items:center;gap:10px;min-width:0;}
-  .stage-dot{width:8px;height:8px;border-radius:50%;background:var(--border);flex-shrink:0;}
-  .stage-dot.done{background:var(--teal);}
-  .stage-dot.partial{background:var(--amber);}
-  .stage-title{font-family:var(--font-display);font-size:14px;letter-spacing:0.03em;text-transform:uppercase;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .stage-count{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);flex-shrink:0;}
-  .chev{color:var(--text-faint);font-size:11px;transition:transform 0.15s;flex-shrink:0;}
-  .stage.open .chev{transform:rotate(90deg);}
+  .stage-card:active{background:var(--surface-2);}
+  .stage-card-top{display:flex;align-items:center;justify-content:space-between;}
+  .stage-card-num{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
+  .stage-card-icon{font-size:17px;line-height:1;}
+  .stage-card-name{
+    font-family:var(--font-display);font-size:13.5px;letter-spacing:0.03em;text-transform:uppercase;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .stage-card-bar{display:flex;align-items:center;gap:8px;}
+  .stage-card-bar .rep-bar{width:auto;flex:1;height:6px;}
+  .stage-card-bar .rep-bar-pct{width:auto;font-size:11.5px;}
+  .stage-card-status{display:flex;align-items:center;gap:6px;font-size:12px;}
+  .stage-card-status.st-done{color:var(--teal);}
+  .stage-card-status.st-partial{color:var(--amber);}
+  .stage-card-status.st-empty{color:var(--text-faint);}
+  .stage-card-tasks{font-family:var(--font-mono);font-size:10.5px;color:var(--text-faint);}
 
-  .stage-body{display:none;padding:0 14px 14px;border-top:1px solid var(--border-soft);}
-  .stage.open .stage-body{display:block;}
+  /* ---- Écran d'une étape ---- */
+  .stage-view-eyebrow{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);
+    text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;}
+  .stage-view-title{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+  .stage-view-title h2{font-family:var(--font-display);font-size:22px;font-weight:600;letter-spacing:0.01em;margin:0;flex:1;min-width:0;}
+  .stage-view-actions-btn{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);
+    border-radius:8px;width:34px;height:34px;flex-shrink:0;font-size:16px;
+  }
+  .stage-manage{display:flex;gap:6px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border-soft);margin-bottom:14px;}
 
-  .stage-manage{display:flex;gap:6px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border-soft);margin-bottom:8px;}
+  .stage-view-objectif{
+    display:flex;align-items:flex-start;gap:8px;background:var(--surface);
+    border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:10px 12px;margin-bottom:16px;font-size:13px;color:var(--text-dim);cursor:pointer;
+  }
+  .stage-view-objectif b{color:var(--text-faint);font-family:var(--font-mono);font-size:10px;
+    text-transform:uppercase;letter-spacing:.05em;flex-shrink:0;padding-top:2px;}
+  .stage-view-add-objectif{
+    background:none;border:1px dashed var(--border);color:var(--text-faint);
+    border-radius:var(--radius);padding:9px 12px;font-size:12.5px;width:100%;text-align:left;margin-bottom:16px;
+  }
 
   .item-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-soft);}
   .item-row:last-of-type{border-bottom:none;}
@@ -489,6 +511,11 @@ const DEFAULT_STAGES = [
   ]}
 ];
 
+/* Icône par rôle de rubrique (les 6 rôles par défaut) ; une rubrique ajoutée
+   à la main n'a pas de rôle reconnu et reçoit l'icône générique. */
+const STAGE_ICONS = {preprod:'📝', record:'🎙', edit:'✂️', mix:'🎚', master:'💿', release:'🚀'};
+function stageIcon(s){ return STAGE_ICONS[s.role] || '🔧'; }
+
 const QUICK_TRACKS = ['Batterie','Basse','Guitare','Claviers','Voix lead','Chœurs'];
 
 const TRACK_ITEM_GENERATORS = {
@@ -538,7 +565,7 @@ let state = {
   registreRows:[], registreFilters:{q:'',artist:'',album:'',etat:'',validated:'',progress:''},
   albumRegistreRows:[], albumRegistreFilters:{q:'',artist:'',album:'',etat:'',validated:'',progress:''},
   songEditMode:false,
-  openStage:null, showAddStage:false
+  currentStageId:null, showStageActions:false, showAddStage:false
 };
 let pendingCreateType = 'album';
 
@@ -635,6 +662,8 @@ async function loadProject(id){
       p.repNote = p.repNote || '';
       p.blockReason = p.blockReason || '';
       migrateLegacyEtat(p);
+      /* Anciennes rubriques enregistrées avant l'ajout du champ Objectif. */
+      (p.stages||[]).forEach(s=>{ s.objectif = s.objectif || ''; });
       projectCache[id] = p;
     }
     return p;
@@ -900,6 +929,7 @@ function defaultStages(){
     role: s.role,
     label: s.label,
     notes: '',
+    objectif: '',
     items: s.items.map(text=>({id:uid(), text, done:false, trackId:null}))
   }));
 }
@@ -1005,7 +1035,7 @@ async function openProject(id){
   state.currentProject = p;
   state.currentId = id;
   state.view = 'detail';
-  state.openStage = null;
+  state.currentStageId = null;
   state.showAddStage = false;
   state.songEditMode = false;
   state.currentAlbumName = null;
@@ -1284,7 +1314,7 @@ async function createProject(title, artist, albumId){
   state.currentId = p.id;
   state.currentAlbumName = albumId && state.currentAlbum ? state.currentAlbum.name : null;
   state.view = 'detail';
-  state.openStage = null;
+  state.currentStageId = null;
   render();
   await saveProject(p);
   await saveIndex(state.projects);
@@ -1442,6 +1472,19 @@ async function updateNotes(stageId, text){
   await saveProject(state.currentProject);
 }
 
+async function editStageObjectif(stageId){
+  /* Info éditoriale, pas une donnée de progression : édition via prompt(),
+     comme les notes rapides ailleurs dans l'app — évite un gros champ vide
+     en permanence quand aucun objectif n'est renseigné. */
+  const s = getStage(state.currentProject, stageId);
+  if(!s) return;
+  const val = prompt('Objectif de « '+s.label+' »', s.objectif || '');
+  if(val === null) return;
+  s.objectif = val.trim();
+  await saveProject(state.currentProject);
+  render();
+}
+
 async function updateTitleField(field, value){
   state.currentProject[field] = value;
   await saveProject(state.currentProject);
@@ -1493,20 +1536,32 @@ async function editRepNote(id){
   render();
 }
 
-function toggleStage(stageId){
-  state.openStage = state.openStage === stageId ? null : stageId;
+/* Écran dédié à une étape : remplace l'ancien accordéon (state.openStage).
+   Le contexte du titre (state.currentProject) reste chargé tel quel — pas de
+   rechargement, donc pas de perte du contexte au retour. */
+function openStageView(stageId){
+  state.currentStageId = stageId;
+  state.showStageActions = false;
+  state.view = 'stage';
+  render();
+}
+function backFromStage(){
+  state.view = 'detail';
+  state.currentStageId = null;
+  state.showStageActions = false;
   render();
 }
 
 /* rubrique management */
 async function addStage(label){
   if(!label || !label.trim()) return;
-  const s = {id:uid(), label:label.trim(), notes:'', items:[]};
+  const s = {id:uid(), label:label.trim(), notes:'', objectif:'', items:[]};
   state.currentProject.stages.push(s);
   state.showAddStage = false;
-  state.openStage = s.id;
   await saveProject(state.currentProject);
-  render();
+  /* Ouvre directement l'écran de la nouvelle rubrique, comme l'accordéon
+     s'ouvrait automatiquement auparavant. */
+  openStageView(s.id);
 }
 async function renameStage(stageId){
   const s = getStage(state.currentProject, stageId);
@@ -1521,8 +1576,10 @@ async function deleteStage(stageId){
   const s = getStage(state.currentProject, stageId);
   if(!confirm('Supprimer la rubrique "'+s.label+'" et toutes ses tâches ?')) return;
   state.currentProject.stages = state.currentProject.stages.filter(x=>x.id!==stageId);
-  if(state.openStage===stageId) state.openStage = null;
   await saveProject(state.currentProject);
+  /* Si on supprime l'étape actuellement affichée, il n'y a plus rien à
+     montrer sur cet écran : retour au tableau de bord du titre. */
+  if(state.currentStageId===stageId){ backFromStage(); return; }
   render();
 }
 async function moveStage(stageId, dir){
@@ -1964,6 +2021,7 @@ function render(){
       <div class="detail-head">
         <input class="title-input" value="${escapeHtml(p.title)}" onchange="window.__updateField('title', this.value)">
         <input class="artist-input" value="${escapeHtml(p.artist)}" placeholder="Artiste" onchange="window.__updateField('artist', this.value)">
+        <div class="stage-view-eyebrow" style="margin-top:10px;">Production — progression globale</div>
         <div class="overall">
           <div class="overall-pct">${pct}%</div>
           <div style="flex:1">${renderVU(pct)}</div>
@@ -2013,43 +2071,29 @@ function render(){
       </div>
     `;
 
+    /* Tableau de bord : une carte compacte par étape (numéro, icône, nom,
+       barre + %, statut, tâches). Le détail (tâches/notes/objectif) vit sur
+       l'écran dédié à l'étape — voir state.view==='stage' plus bas. */
+    html += `<div class="stage-grid">`;
     (p.stages||[]).forEach((s, idx)=>{
       const {done,total} = stageProgress(s);
-      const isOpen = state.openStage === s.id;
-      const dotClass = total===0 ? '' : (done===total ? 'done' : (done>0 ? 'partial' : ''));
-      const isFirst = idx===0;
-      const isLast = idx===p.stages.length-1;
+      const pctS = total ? Math.round(done/total*100) : 0;
+      const statusClass = (total>0 && done===total) ? 'st-done' : (done>0 ? 'st-partial' : 'st-empty');
+      const statusLabel = total===0 ? '○ Aucune tâche' : (done===total ? '✓ Terminé' : (done>0 ? '● En cours' : '○ À faire'));
       html += `
-        <div class="stage ${isOpen?'open':''}">
-          <div class="stage-head" onclick="window.__toggleStage('${s.id}')">
-            <div class="stage-name">
-              <div class="stage-dot ${dotClass}"></div>
-              <div class="stage-title">${escapeHtml(s.label)}</div>
-            </div>
-            <div style="display:flex;align-items:center;gap:10px;">
-              <div class="stage-count">${done}/${total}</div>
-              <div class="chev">▶</div>
-            </div>
+        <div class="stage-card" onclick="window.__openStageView('${s.id}')">
+          <div class="stage-card-top">
+            <span class="stage-card-num">${String(idx+1).padStart(2,'0')}</span>
+            <span class="stage-card-icon">${stageIcon(s)}</span>
           </div>
-          <div class="stage-body">
-            ${state.songEditMode ? `<div class="stage-manage">
-              <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();window.__moveStage('${s.id}',-1)" ${isFirst?'disabled style="opacity:.35"':''}>↑ Monter</button>
-              <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();window.__moveStage('${s.id}',1)" ${isLast?'disabled style="opacity:.35"':''}>↓ Descendre</button>
-              <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();window.__renameStage('${s.id}')">✎ Renommer</button>
-              <button class="btn btn-ghost btn-sm btn-danger" onclick="event.stopPropagation();window.__deleteStage('${s.id}')">🗑 Supprimer la rubrique</button>
-            </div>` : ''}
-            ${renderStageItems(p, s)}
-            ${s.items.length===0 ? '<div style="font-size:12.5px;color:var(--text-faint);padding:8px 0;">Aucune tâche pour le moment.</div>' : ''}
-            <div class="add-item-row">
-              <input type="text" placeholder="Ajouter une tâche…" id="add-${s.id}" onkeydown="if(event.key==='Enter'){window.__addItem('${s.id}')}">
-              <button onclick="window.__addItem('${s.id}')">+</button>
-            </div>
-            <div class="notes-label">Notes</div>
-            <textarea placeholder="Notes sur cette étape…" onchange="window.__updateNotes('${s.id}', this.value)">${escapeHtml(s.notes||'')}</textarea>
-          </div>
+          <div class="stage-card-name">${escapeHtml(s.label)}</div>
+          <div class="stage-card-bar"><div class="rep-bar"><i style="width:${pctS}%"></i></div><span class="rep-bar-pct">${pctS}%</span></div>
+          <div class="stage-card-status ${statusClass}">${statusLabel}</div>
+          <div class="stage-card-tasks">${done} / ${total} tâche${total!==1?'s':''}</div>
         </div>
       `;
     });
+    html += `</div>`;
 
     html += `<div class="add-stage-block">`;
     if(state.showAddStage){
@@ -2081,6 +2125,58 @@ function render(){
       const el = document.getElementById('new-stage-name');
       if(el) el.focus();
     }
+  } else if(state.view==='stage' && state.currentProject){
+    const p = state.currentProject;
+    const s = getStage(p, state.currentStageId);
+    if(!s){
+      /* Étape introuvable (supprimée entre-temps) : retour sûr au tableau de bord. */
+      backFromStage();
+      return;
+    }
+    const idx = p.stages.indexOf(s);
+    const {done,total} = stageProgress(s);
+    const pctS = total ? Math.round(done/total*100) : 0;
+    const isFirst = idx===0;
+    const isLast = idx===p.stages.length-1;
+    const html = `
+      <div class="backrow">
+        <button class="btn btn-ghost" onclick="window.__backFromStage()">← Production</button>
+        <span class="spacer"></span>
+        <button class="stage-view-actions-btn" onclick="window.__toggleStageActions()" aria-label="Actions">⋯</button>
+      </div>
+      ${renderSaveBar(false)}
+      <div class="stage-view-title">
+        <div>
+          <div class="stage-view-eyebrow">Étape ${String(idx+1).padStart(2,'0')}</div>
+          <h2>${stageIcon(s)} ${escapeHtml(s.label)}</h2>
+        </div>
+      </div>
+      ${state.showStageActions ? `
+      <div class="stage-manage">
+        <button class="btn btn-ghost btn-sm" onclick="window.__moveStage('${s.id}',-1)" ${isFirst?'disabled style="opacity:.35"':''}>↑ Monter</button>
+        <button class="btn btn-ghost btn-sm" onclick="window.__moveStage('${s.id}',1)" ${isLast?'disabled style="opacity:.35"':''}>↓ Descendre</button>
+        <button class="btn btn-ghost btn-sm" onclick="window.__renameStage('${s.id}')">✎ Renommer</button>
+        <button class="btn btn-ghost btn-sm btn-danger" onclick="window.__deleteStage('${s.id}')">🗑 Supprimer la rubrique</button>
+      </div>` : ''}
+      <div class="overall">
+        <div class="overall-pct">${pctS}%</div>
+        <div style="flex:1">${renderVU(pctS)}</div>
+      </div>
+      ${s.objectif
+        ? `<div class="stage-view-objectif" onclick="window.__editStageObjectif('${s.id}')"><b>Objectif</b><span>${escapeHtml(s.objectif)}</span></div>`
+        : `<button class="stage-view-add-objectif" onclick="window.__editStageObjectif('${s.id}')">+ Ajouter un objectif</button>`
+      }
+      <div class="notes-label" style="margin-top:0;">Tâches</div>
+      ${renderStageItems(p, s)}
+      ${s.items.length===0 ? '<div style="font-size:12.5px;color:var(--text-faint);padding:8px 0;">Aucune tâche pour le moment.</div>' : ''}
+      <div class="add-item-row">
+        <input type="text" placeholder="Ajouter une tâche…" id="add-${s.id}" onkeydown="if(event.key==='Enter'){window.__addItem('${s.id}')}">
+        <button onclick="window.__addItem('${s.id}')">+</button>
+      </div>
+      <div class="notes-label">Notes</div>
+      <textarea placeholder="Notes sur cette étape…" onchange="window.__updateNotes('${s.id}', this.value)">${escapeHtml(s.notes||'')}</textarea>
+    `;
+    app.innerHTML = html;
   }
 }
 
@@ -2127,7 +2223,10 @@ window.__submitNewSongForm = ()=>{
 window.__back = backToList;
 window.__openRepertoireModule = openRepertoireModule;
 window.__backFromDetail = backFromDetail;
-window.__toggleStage = toggleStage;
+window.__openStageView = openStageView;
+window.__backFromStage = backFromStage;
+window.__toggleStageActions = ()=>{ state.showStageActions = !state.showStageActions; render(); };
+window.__editStageObjectif = editStageObjectif;
 window.__toggleItem = toggleItem;
 window.__removeItem = removeItem;
 window.__addItem = (stageId)=>{
