@@ -163,6 +163,28 @@
   .type-toggle button{flex:1;background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);border-radius:7px;padding:8px;font-size:12.5px;}
   .type-toggle button.active{border-color:var(--amber);color:var(--amber);background:rgba(226,163,61,0.08);}
 
+  /* ---- Répertoire : fiche par morceau (mesure/BPM/statut) + vue tableau par album ---- */
+  .rep-fields{display:flex;gap:10px;margin-bottom:10px;}
+  .rep-fields input{flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);border-radius:7px;padding:8px 10px;font-size:13px;font-family:var(--font-mono);}
+  .rep-status-toggle button{font-size:11.5px;padding:8px 4px;}
+
+  .rep-badge{font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;
+    padding:3px 7px;border-radius:4px;flex-shrink:0;display:inline-block;white-space:nowrap;}
+  .rep-badge.rep-draft{background:var(--surface-2);color:var(--text-faint);border:1px solid var(--border);}
+  .rep-badge.rep-validated{background:rgba(79,174,156,0.15);color:var(--teal);}
+  .rep-badge.rep-production{background:rgba(226,163,61,0.15);color:var(--amber);}
+  .rep-badge.rep-done{background:var(--teal);color:#0c211d;}
+
+  .rep-row{display:flex;align-items:center;gap:10px;background:var(--surface);
+    border:1px solid var(--border-soft);border-radius:var(--radius);padding:12px 14px;
+    margin-bottom:8px;cursor:pointer;}
+  .rep-row:active{background:var(--surface-2);}
+  .rep-num{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);width:16px;flex-shrink:0;text-align:right;}
+  .rep-info{flex:1;min-width:0;}
+  .rep-title{font-weight:600;font-size:14px;}
+  .rep-meta{font-family:var(--font-mono);font-size:11px;color:var(--text-dim);margin-top:2px;}
+
   .album-head h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:8px 0 12px;letter-spacing:0.01em;}
 
   .album-breadcrumb{font-size:12px;color:var(--text-dim);margin-bottom:10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}
@@ -381,6 +403,16 @@ const TRACK_ITEM_GENERATORS = {
   mix: ()=>['Niveau / volume réglé','Égalisation (EQ)','Compression','Effets (reverb, delay, saturation…)','Automation','Validé dans le mix final']
 };
 
+/* Statut unique par morceau plutôt que trois cases indépendantes : évite les
+   combinaisons incohérentes (ex. « Finis » sans jamais avoir été validé) et
+   reflète l'ordre réel d'un morceau en studio. */
+const REP_STATUSES = [
+  {key:'draft', label:'À valider'},
+  {key:'validated', label:'Validé'},
+  {key:'production', label:'En cours'},
+  {key:'done', label:'Finis'}
+];
+
 let state = {
   view:'list', projects:[], albums:[],
   currentId:null, currentProject:null, currentAlbumName:null,
@@ -388,7 +420,7 @@ let state = {
   showNewForm:false, showNewAlbumForm:false, newAlbumType:'album', showNewSongForm:false,
   showCreateForm:false,
   editMode:false, selected:{},
-  albumEditMode:false, albumSelected:{},
+  albumEditMode:false, albumSelected:{}, showAlbumRepertoire:false,
   songEditMode:false,
   openStage:null, showAddStage:false
 };
@@ -847,6 +879,9 @@ async function openProject(id){
     return;
   }
   p.tracks = p.tracks || [];
+  p.meter = p.meter || '';
+  p.bpm = p.bpm || '';
+  p.repStatus = p.repStatus || 'draft';
   state.currentProject = p;
   state.currentId = id;
   state.view = 'detail';
@@ -898,6 +933,7 @@ async function openAlbum(id){
   state.showNewSongForm = false;
   state.albumEditMode = false;
   state.albumSelected = {};
+  state.showAlbumRepertoire = false;
   render();
 }
 
@@ -918,7 +954,8 @@ async function createProject(title, artist, albumId){
     createdAt: Date.now(),
     stages: defaultStages(),
     tracks: [],
-    albumId: albumId || null
+    albumId: albumId || null,
+    meter: '', bpm: '', repStatus: 'draft'
   };
   state.projects.push({id:p.id, title:p.title, artist:p.artist, createdAt:p.createdAt, albumId:p.albumId});
   if(albumId && state.currentAlbum){
@@ -984,7 +1021,8 @@ async function createDossier(artist, name, count, type){
       createdAt: Date.now()+i,
       stages: defaultStages(),
       tracks: [],
-      albumId: a.id
+      albumId: a.id,
+      meter: '', bpm: '', repStatus: 'draft'
     };
     songs.push(p);
     a.songIds.push(p.id);
@@ -1101,6 +1139,12 @@ async function syncIndexTitle(){
     entry.artist = state.currentProject.artist;
     await saveIndex(state.projects);
   }
+}
+
+async function setRepStatus(status){
+  state.currentProject.repStatus = status;
+  await saveProject(state.currentProject);
+  render();
 }
 
 function toggleStage(stageId){
@@ -1254,6 +1298,29 @@ function hydrateProjectPlaceholders(){
       <div class="pc-stage-label">${escapeHtml(stageLabel)}</div>
     `;
     el.replaceWith(card);
+  });
+}
+
+function hydrateRepertoirePlaceholders(){
+  document.querySelectorAll('.rep-row-placeholder').forEach(async (el)=>{
+    const id = el.dataset.id;
+    const num = el.dataset.num;
+    const p = await loadProject(id);
+    if(!p) return;
+    const status = REP_STATUSES.find(s=>s.key===(p.repStatus||'draft')) || REP_STATUSES[0];
+    const meta = [p.meter, p.bpm ? p.bpm+' BPM' : ''].filter(Boolean).join(' · ');
+    const row = document.createElement('div');
+    row.className = 'rep-row';
+    row.onclick = ()=>openProject(id);
+    row.innerHTML = `
+      <span class="rep-num">${num}</span>
+      <div class="rep-info">
+        <div class="rep-title">${escapeHtml(p.title)}</div>
+        <div class="rep-meta">${meta ? escapeHtml(meta) : '—'}</div>
+      </div>
+      <span class="rep-badge rep-${status.key}">${status.label}</span>
+    `;
+    el.replaceWith(row);
   });
 }
 
@@ -1422,6 +1489,7 @@ function render(){
       <div class="backrow">
         <button class="btn btn-ghost" onclick="window.__backToListFromAlbum()">← Projets</button>
         <span class="spacer"></span>
+        <button class="icon-btn ${state.showAlbumRepertoire?'active':''}" onclick="window.__toggleAlbumRepertoire()" aria-label="Répertoire" title="Répertoire">📋</button>
         <button class="icon-btn ${state.albumEditMode?'active':''}" onclick="window.__toggleAlbumEditMode()" aria-label="${state.albumEditMode?'Terminer':'Modifier'}" title="${state.albumEditMode?'Terminer':'Modifier'}">${state.albumEditMode?'✓':'✎'}</button>
       </div>
       ${renderSaveBar(false)}
@@ -1441,7 +1509,10 @@ function render(){
       ${(!state.albumEditMode && provisoires > 0) ? `<div class="edit-hint">${provisoires} titre${provisoires>1?'s':''} porte${provisoires>1?'nt':''} encore un nom provisoire. Touche ✎ pour les renommer.</div>` : ''}
       <div class="add-stage-block">
     `;
-    if(state.showNewSongForm){
+    if(state.showAlbumRepertoire){
+      /* Rien à ajouter depuis la vue répertoire : c'est une vue de lecture,
+         l'édition se fait toujours depuis la fiche de chaque titre. */
+    } else if(state.showNewSongForm){
       html += `
         <div class="new-form">
           <input id="new-song-title" placeholder="Titre du morceau" autofocus>
@@ -1461,6 +1532,8 @@ function render(){
     if((a.songIds||[]).length===0 && !state.showNewSongForm){
       const noun = a.type==='liste' ? 'cette liste' : (a.type==='single' ? 'ce projet' : 'cet album');
       html += `<div class="empty"><p>Aucun titre dans ${noun} pour l’instant.</p><p>Ajoute le premier titre à suivre.</p></div>`;
+    } else if(state.showAlbumRepertoire){
+      html += (a.songIds||[]).map((sid,i)=>`<div class="rep-row-placeholder" data-id="${sid}" data-num="${i+1}"></div>`).join('');
     } else if(state.albumEditMode){
       const nSel = countSelected(state.albumSelected);
       html += nSel > 0 ? `
@@ -1492,6 +1565,7 @@ function render(){
 
     app.innerHTML = html;
     hydrateProjectPlaceholders();
+    hydrateRepertoirePlaceholders();
 
     (async ()=>{
       const songs = await Promise.all((a.songIds||[]).map(sid=>loadProject(sid)));
@@ -1525,6 +1599,16 @@ function render(){
         <div class="overall">
           <div class="overall-pct">${pct}%</div>
           <div style="flex:1">${renderVU(pct)}</div>
+        </div>
+      </div>
+      <div class="tracks-card">
+        <div class="tracks-title">Répertoire</div>
+        <div class="rep-fields">
+          <input type="text" placeholder="Mesure (ex : 4/4)" value="${escapeHtml(p.meter||'')}" onchange="window.__updateField('meter', this.value)">
+          <input type="number" inputmode="numeric" placeholder="BPM" value="${escapeHtml(String(p.bpm||''))}" onchange="window.__updateField('bpm', this.value)">
+        </div>
+        <div class="type-toggle rep-status-toggle">
+          ${REP_STATUSES.map(s=>`<button class="${(p.repStatus||'draft')===s.key?'active':''}" onclick="window.__setRepStatus('${s.key}')">${s.label}</button>`).join('')}
         </div>
       </div>
     `;
@@ -1708,7 +1792,9 @@ window.__deleteSelectedOnHome = deleteSelectedOnHome;
 window.__renameAlbumInline = renameAlbumInline;
 window.__renameSongInline = renameSongInline;
 window.__renameStandaloneArtist = renameStandaloneArtist;
-window.__toggleAlbumEditMode = ()=>{ state.albumEditMode = !state.albumEditMode; state.albumSelected = {}; state.showNewSongForm=false; render(); };
+window.__toggleAlbumEditMode = ()=>{ state.albumEditMode = !state.albumEditMode; state.albumSelected = {}; state.showNewSongForm=false; if(state.albumEditMode) state.showAlbumRepertoire=false; render(); };
+window.__toggleAlbumRepertoire = ()=>{ state.showAlbumRepertoire = !state.showAlbumRepertoire; if(state.showAlbumRepertoire){ state.albumEditMode=false; state.albumSelected={}; state.showNewSongForm=false; } render(); };
+window.__setRepStatus = setRepStatus;
 window.__toggleAlbumSel = (id)=>{ state.albumSelected[id] = !state.albumSelected[id]; render(); };
 window.__deleteSelectedSongs = deleteSelectedSongs;
 window.__moveSong = moveSong;
