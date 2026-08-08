@@ -185,6 +185,38 @@
   .rep-title{font-weight:600;font-size:14px;}
   .rep-meta{font-family:var(--font-mono);font-size:11px;color:var(--text-dim);margin-top:2px;}
 
+  /* ---- Module Répertoire : vrai tableau, groupé par artiste puis par album ---- */
+  .rep-module-title{margin-bottom:18px;}
+  .rep-module-title h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:0 0 4px;letter-spacing:0.01em;}
+  .rep-module-sub{font-size:12.5px;color:var(--text-dim);}
+  .rep-artist-head{
+    font-family:var(--font-display);font-size:14px;font-weight:600;text-transform:uppercase;
+    letter-spacing:0.04em;color:var(--amber);margin:22px 0 8px;
+  }
+  .rep-artist-head:first-of-type{margin-top:0;}
+  .rep-module-section{
+    background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:14px 14px 6px;margin-bottom:12px;
+  }
+  .rep-module-album-name{font-weight:600;font-size:14.5px;margin-bottom:10px;}
+  .rep-table-wrap{overflow-x:auto;margin:0 -14px;padding:0 14px 8px;}
+  .rep-table{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed;}
+  .rep-table th{
+    font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;
+    color:var(--text-faint);text-align:left;padding:0 8px 8px 0;border-bottom:1px solid var(--border);
+    white-space:nowrap;
+  }
+  .rep-table td{padding:9px 8px 9px 0;border-bottom:1px solid var(--border-soft);vertical-align:middle;}
+  .rep-table tbody tr{cursor:pointer;}
+  .rep-table tbody tr:active{background:var(--surface-2);}
+  .rep-table tbody tr:last-child td{border-bottom:none;}
+  .rep-table th:nth-child(1),.rep-table td:nth-child(1){width:22px;font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
+  .rep-table th:nth-child(3),.rep-table td:nth-child(3),
+  .rep-table th:nth-child(4),.rep-table td:nth-child(4){width:52px;font-family:var(--font-mono);font-size:11.5px;color:var(--text-dim);white-space:nowrap;}
+  .rep-table th:nth-child(5),.rep-table td:nth-child(5){width:76px;}
+  .rep-table td:nth-child(2){font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rep-empty-row{color:var(--text-faint);font-size:12.5px;padding:10px 0;text-align:center;}
+
   .album-head h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:8px 0 12px;letter-spacing:0.01em;}
 
   .album-breadcrumb{font-size:12px;color:var(--text-dim);margin-bottom:10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}
@@ -908,6 +940,15 @@ function backToList(){
   render();
 }
 
+/* Module Répertoire : un second regard sur les mêmes données (mesure, BPM,
+   statut), en vrai tableau à en-têtes plutôt qu'en cartes compactes, groupé
+   par artiste puis par album — un « à part entière » distinct de la vue
+   rapide déjà présente sur la page de chaque album. */
+function openRepertoireModule(){
+  state.view = 'repertoire';
+  render();
+}
+
 function backFromDetail(){
   if(state.currentProject && state.currentProject.albumId){
     openAlbum(state.currentProject.albumId);
@@ -1324,6 +1365,33 @@ function hydrateRepertoirePlaceholders(){
   });
 }
 
+function hydrateRepertoireModule(){
+  document.querySelectorAll('.rep-tbody-placeholder').forEach(async (tbody)=>{
+    const albumId = tbody.dataset.id;
+    const a = await loadAlbum(albumId);
+    if(!a){ return; }
+    const songs = await Promise.all((a.songIds||[]).map(sid=>loadProject(sid)));
+    const valid = songs.filter(Boolean);
+    if(valid.length===0){
+      tbody.innerHTML = `<tr><td colspan="5" class="rep-empty-row">Aucun titre.</td></tr>`;
+      return;
+    }
+    valid.forEach((p,i)=>{
+      const status = REP_STATUSES.find(s=>s.key===(p.repStatus||'draft')) || REP_STATUSES[0];
+      const tr = document.createElement('tr');
+      tr.onclick = ()=>openProject(p.id);
+      tr.innerHTML = `
+        <td>${i+1}</td>
+        <td>${escapeHtml(p.title)}</td>
+        <td>${escapeHtml(p.meter||'—')}</td>
+        <td>${escapeHtml(p.bpm?String(p.bpm):'—')}</td>
+        <td><span class="rep-badge rep-${status.key}">${status.label}</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  });
+}
+
 function hydrateAlbumPlaceholders(){
   document.querySelectorAll('.album-card-placeholder').forEach(async (el)=>{
     const id = el.dataset.id;
@@ -1382,6 +1450,7 @@ function render(){
     let html = `
       <div class="topbar">
         <div class="brand"><h1>Studio Log</h1><span>${state.projects.length} titre${state.projects.length!==1?'s':''}</span></div>
+        ${hasContent ? `<button class="icon-btn" onclick="window.__openRepertoireModule()" aria-label="Répertoire" title="Répertoire">📋</button>` : ''}
         ${(hasContent || state.editMode) ? `<button class="icon-btn ${state.editMode?'active':''}" onclick="window.__toggleEditMode()" aria-label="${state.editMode?'Terminer':'Modifier'}" title="${state.editMode?'Terminer':'Modifier'}">${state.editMode?'✓':'✎'}</button>` : ''}
       </div>
       ${renderSaveBar(true)}
@@ -1475,6 +1544,44 @@ function render(){
       const t = document.getElementById('cp-artist');
       if(t) t.focus();
     }
+  } else if(state.view==='repertoire'){
+    const sorted = [...state.albums].sort((x,y)=>
+      (x.artist||'').localeCompare(y.artist||'', 'fr') || (x.name||'').localeCompare(y.name||'', 'fr')
+    );
+    let html = `
+      <div class="backrow">
+        <button class="btn btn-ghost" onclick="window.__back()">← Projets</button>
+      </div>
+      <div class="rep-module-title">
+        <h2>Répertoire</h2>
+        <div class="rep-module-sub">Mesure, BPM et statut de chaque titre — par artiste, puis par album.</div>
+      </div>
+    `;
+    if(sorted.length===0){
+      html += `<div class="empty"><p>Aucun album pour l’instant.</p><p>Crée un projet pour démarrer ton répertoire.</p></div>`;
+    } else {
+      let lastArtist = null;
+      sorted.forEach(meta=>{
+        const artistLabel = meta.artist || 'Artiste non renseigné';
+        if(artistLabel !== lastArtist){
+          html += `<div class="rep-artist-head">${escapeHtml(artistLabel)}</div>`;
+          lastArtist = artistLabel;
+        }
+        html += `
+          <div class="rep-module-section">
+            <div class="rep-module-album-name">${escapeHtml(meta.name)}</div>
+            <div class="rep-table-wrap">
+              <table class="rep-table">
+                <thead><tr><th>N°</th><th>Titre</th><th>Mesure</th><th>BPM</th><th>Statut</th></tr></thead>
+                <tbody class="rep-tbody-placeholder" data-id="${meta.id}"></tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      });
+    }
+    app.innerHTML = html;
+    hydrateRepertoireModule();
   } else if(state.view==='album' && state.currentAlbum){
     const a = state.currentAlbum;
     const badgeClass = a.type==='liste' ? 'type-liste' : (a.type==='single' ? 'type-single' : 'type-album');
@@ -1752,6 +1859,7 @@ window.__submitNewSongForm = ()=>{
   createProject(t, a, state.currentAlbumId);
 };
 window.__back = backToList;
+window.__openRepertoireModule = openRepertoireModule;
 window.__backFromDetail = backFromDetail;
 window.__toggleStage = toggleStage;
 window.__toggleItem = toggleItem;
