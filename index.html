@@ -244,6 +244,27 @@
 
   /* Le tableau respire un peu plus ; le Titre domine visuellement (plus grand,
      largeur non contrainte) pendant que les colonnes techniques restent compactes. */
+  /* Table (tablette/desktop) vs cartes (mobile) : les deux sont toujours
+     générées à partir des mêmes lignes déjà filtrées, seule la présentation
+     bascule — en CSS pur, jamais par détection de largeur en JS. */
+  .rep-mobile-cards{display:block;}
+  .rep-table-wrap{display:none;}
+  @media (min-width:760px){
+    .rep-mobile-cards{display:none;}
+    .rep-table-wrap{display:block;}
+  }
+  .rep-mcard{background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:12px 14px;margin-bottom:8px;cursor:pointer;}
+  .rep-mcard:active{background:var(--surface-2);}
+  .rep-mcard-top{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+  .rep-mcard-num{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);flex-shrink:0;}
+  .rep-mcard-title{font-weight:600;font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rep-mcard-context{font-size:11px;color:var(--text-faint);margin-bottom:6px;}
+  .rep-mcard-meta{font-family:var(--font-mono);font-size:11.5px;color:var(--text-dim);margin-bottom:8px;}
+  .rep-mcard-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .rep-mcard-bar .rep-bar{flex:1;height:6px;}
+  .rep-mcard-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+
   .rep-table-wrap{overflow-x:auto;border:1px solid var(--border-soft);border-radius:var(--radius);background:var(--surface);}
   .rep-table{width:100%;border-collapse:collapse;font-size:12.5px;}
   .rep-table thead th{
@@ -268,12 +289,54 @@
   .rep-table tbody tr.rep-artist-start td{border-top:2px solid var(--amber-dim);}
   .rep-table tbody tr.rep-album-start:not(.rep-artist-start) td{border-top:1px solid var(--border);}
 
-  /* Le Registre exploite davantage la largeur sur desktop/paysage — sans
-     toucher au reste de l'app (#app garde 720px partout ailleurs), et sans
-     construire la sidebar du Lot 3. */
-  @media (min-width:900px){
-    #app.app-registre{max-width:1180px;}
+  /* ==================================================================
+     LOT 3 — coquille responsive.
+     Deux paliers distincts et volontairement séparés :
+     - ~760px : le contenu (tableaux, grilles) peut s'élargir.
+     - ~1100px : la sidebar apparaît. Toujours après l'élargissement du
+       contenu, jamais avant — sinon la sidebar grignoterait l'espace
+       tout juste gagné et repasserait sous la largeur mobile actuelle.
+     Tout le choix de présentation (large/étroit, table/cartes) passe par
+     ces media queries ; aucune détection de largeur en JavaScript.
+     ================================================================== */
+  #app.app-wide{max-width:720px;} /* neutre sous 760px : identique à avant */
+  @media (min-width:760px){
+    #app.app-wide{max-width:1180px;}
   }
+
+  /* Contenu qui doit rester à une largeur de lecture confortable même
+     quand #app est large : champs de texte, notes, objectifs, formulaires.
+     Jamais appliqué aux tableaux, grilles ou cartes. */
+  .content-narrow{max-width:720px;}
+
+  /* Grille de cartes réutilisée pour la liste des projets/albums de
+     l'accueil et la liste des titres d'un album — même motif auto-fill
+     déjà éprouvé par .stage-grid et .rep-counters. */
+  .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;}
+  .cards-grid > .project-card,.cards-grid > .album-card{margin-bottom:0;}
+
+  #sidebar{display:none;}
+  @media (min-width:1100px){
+    body{display:flex;align-items:flex-start;}
+    #app{margin:0;flex:1 1 auto;min-width:0;}
+    #sidebar{
+      display:flex;flex-direction:column;gap:3px;
+      width:220px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;
+      padding:24px 14px;border-right:1px solid var(--border-soft);background:var(--surface);
+    }
+  }
+  .sidebar-brand{
+    font-family:var(--font-display);font-weight:600;font-size:15px;letter-spacing:0.04em;
+    text-transform:uppercase;color:var(--text);margin:0 10px 18px;
+  }
+  .sidebar-link{
+    display:flex;align-items:center;gap:10px;background:transparent;border:1px solid transparent;
+    color:var(--text-dim);border-radius:8px;padding:10px 10px;font-size:13.5px;font-weight:500;
+    text-align:left;width:100%;
+  }
+  .sidebar-link:hover{background:var(--surface-2);}
+  .sidebar-link.active{border-color:var(--amber);color:var(--amber);background:rgba(226,163,61,0.08);}
+  .sidebar-link.disabled{opacity:.35;pointer-events:none;}
 
   .album-head h2{font-family:var(--font-display);font-size:22px;font-weight:600;margin:8px 0 12px;letter-spacing:0.01em;}
 
@@ -458,6 +521,12 @@
 </style>
 </head>
 <body>
+<nav id="sidebar">
+  <div class="sidebar-brand">🎵 Studio Log</div>
+  <button class="sidebar-link" id="sb-projets" onclick="window.__back()">🏠 Projets</button>
+  <button class="sidebar-link" id="sb-registre" onclick="window.__openRepertoireModule()">📋 Registre</button>
+  <button class="sidebar-link" id="sb-production" onclick="window.__goToProduction()">🎛 Production</button>
+</nav>
 <div id="app"><div class="loading">Chargement…</div></div>
 <input type="file" id="import-file" accept="application/json,.json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
 
@@ -1170,7 +1239,29 @@ function registreControlsHTML(rows, filters, idPrefix, showCounters){
   `;
 }
 
-function registreTableHTML(rows, showArtistAlbum, idPrefix){
+/* Numérotation et regroupement calculés UNE SEULE FOIS, puis partagés par
+   le tableau (tablette/desktop) et les cartes (mobile) — les deux
+   présentations doivent toujours montrer exactement les mêmes lignes,
+   dans le même ordre, avec le même numéro. */
+function computeRegistreDisplay(rows, showArtistAlbum){
+  let lastArtist = null, lastAlbum = null, num = 0;
+  return rows.map(r=>{
+    const artistStart = showArtistAlbum && r.artist !== lastArtist;
+    const albumStart = showArtistAlbum && (artistStart || r.album !== lastAlbum);
+    if(albumStart) num = 0;
+    num++;
+    lastArtist = r.artist; lastAlbum = r.album;
+    return Object.assign({}, r, {num, artistStart, albumStart});
+  });
+}
+
+/* LOT 3 : table (tablette/desktop) et cartes (mobile) générées à partir des
+   MÊMES lignes déjà filtrées — la bascule entre les deux est purement CSS
+   (voir .rep-table-wrap / .rep-mobile-cards), jamais une détection de
+   largeur en JavaScript. idPrefix distingue les deux instances possibles à
+   l'écran : 'greg' pour le Registre global, 'areg' pour celui d'un album. */
+function registreResultsHTML(rows, showArtistAlbum, idPrefix){
+  const display = computeRegistreDisplay(rows, showArtistAlbum);
   const cols = showArtistAlbum
     ? '<th>Artiste</th><th>Album</th><th>#</th><th>Titre</th><th>Mesure</th><th>BPM</th><th>Validation</th><th>Production</th><th>Progression</th><th>État</th><th>Notes</th>'
     : '<th>#</th><th>Titre</th><th>Mesure</th><th>BPM</th><th>Validation</th><th>Production</th><th>Progression</th><th>État</th><th>Notes</th>';
@@ -1178,37 +1269,29 @@ function registreTableHTML(rows, showArtistAlbum, idPrefix){
     <div class="rep-table-wrap">
       <table class="rep-table">
         <thead><tr>${cols}</tr></thead>
-        <tbody id="${idPrefix}-tbody">${registreRowsHTML(rows, showArtistAlbum)}</tbody>
+        <tbody id="${idPrefix}-tbody">${registreRowsHTML(display, showArtistAlbum)}</tbody>
       </table>
     </div>
+    <div class="rep-mobile-cards" id="${idPrefix}-mcards">${registreMobileCardsHTML(display, showArtistAlbum)}</div>
   `;
 }
 
-function registreRowsHTML(rows, showArtistAlbum){
-  if(rows.length===0){
+function registreRowsHTML(display, showArtistAlbum){
+  if(display.length===0){
     const n = showArtistAlbum ? 11 : 9;
     return `<tr><td colspan="${n}" class="rep-empty-row">Aucun titre ne correspond.</td></tr>`;
   }
-  let lastArtist = null, lastAlbum = null, num = 0;
-  return rows.map((r)=>{
+  return display.map((r)=>{
     const etat = ETATS.find(e=>e.key===r.etat) || ETATS[0];
     const production = r.progress > 0;
-
-    /* Registre administratif, pas un CSV brut : un nouvel artiste ou un nouvel
-       album redémarre la numérotation et marque une séparation visuelle ; à
-       l'intérieur d'un même groupe, Artiste/Album ne sont pas répétés à chaque ligne. */
-    const artistStart = showArtistAlbum && r.artist !== lastArtist;
-    const albumStart = showArtistAlbum && (artistStart || r.album !== lastAlbum);
-    if(albumStart) num = 0;
-    num++;
-    lastArtist = r.artist; lastAlbum = r.album;
-
-    const rowClass = [artistStart && 'rep-artist-start', albumStart && 'rep-album-start'].filter(Boolean).join(' ');
-
+    /* Registre administratif, pas un CSV brut : Artiste/Album ne sont pas
+       répétés à chaque ligne d'un même groupe, une bordure marque le début
+       d'un nouvel artiste ou d'un nouvel album. */
+    const rowClass = [r.artistStart && 'rep-artist-start', r.albumStart && 'rep-album-start'].filter(Boolean).join(' ');
     return `
       <tr class="${rowClass}" onclick="window.__openProject('${r.id}')">
-        ${showArtistAlbum ? `<td class="rep-td-artist">${artistStart ? escapeHtml(r.artist||'—') : ''}</td><td class="rep-td-album">${albumStart ? escapeHtml(r.album||'—') : ''}</td>` : ''}
-        <td class="rep-td-num">${num}</td>
+        ${showArtistAlbum ? `<td class="rep-td-artist">${r.artistStart ? escapeHtml(r.artist||'—') : ''}</td><td class="rep-td-album">${r.albumStart ? escapeHtml(r.album||'—') : ''}</td>` : ''}
+        <td class="rep-td-num">${r.num}</td>
         <td class="rep-td-titre">${escapeHtml(r.title)}</td>
         <td class="rep-td-mesure">${escapeHtml(r.meter||'—')}</td>
         <td class="rep-td-bpm">${escapeHtml(r.bpm?String(r.bpm):'—')}</td>
@@ -1222,6 +1305,33 @@ function registreRowsHTML(rows, showArtistAlbum){
   }).join('');
 }
 
+function registreMobileCardsHTML(display, showArtistAlbum){
+  if(display.length===0){
+    return `<div class="rep-empty-row">Aucun titre ne correspond.</div>`;
+  }
+  return display.map((r)=>{
+    const etat = ETATS.find(e=>e.key===r.etat) || ETATS[0];
+    const production = r.progress > 0;
+    const meta = [r.meter, r.bpm ? r.bpm+' BPM' : ''].filter(Boolean).join(' · ');
+    return `
+      <div class="rep-mcard" onclick="window.__openProject('${r.id}')">
+        <div class="rep-mcard-top">
+          <span class="rep-mcard-num">${r.num}</span>
+          <span class="rep-mcard-title">${escapeHtml(r.title)}</span>
+          <span class="rep-badge etat-${etat.key}">${etat.emoji} ${etat.label}</span>
+        </div>
+        ${showArtistAlbum ? `<div class="rep-mcard-context">${escapeHtml(r.artist||'—')} · ${escapeHtml(r.album||'—')}</div>` : ''}
+        <div class="rep-mcard-meta">${meta ? escapeHtml(meta) : '—'}${production ? ' · Production ✓' : ''}</div>
+        <div class="rep-mcard-bar"><div class="rep-bar"><i style="width:${r.progress}%"></i></div><span class="rep-bar-pct">${r.progress}%</span></div>
+        <div class="rep-mcard-bottom">
+          ${r.validated ? '<span class="rep-check">✓ Validé</span>' : '<span class="rep-nocheck">— Non validé</span>'}
+          <button class="rep-note-btn ${r.repNote?'has-note':''}" onclick="event.stopPropagation();window.__editRepNote('${r.id}')" title="${r.repNote?escapeHtml(r.repNote):'Ajouter une note'}">📝</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 /* idPrefix distingue les deux instances possibles à l'écran : 'greg' pour
    le Registre global (accueil), 'areg' pour le Registre d'un album ouvert —
    chacune avec son propre état de filtres, sans interférence. */
@@ -1229,12 +1339,17 @@ function filterRegistre(idPrefix, key, value){
   const filters = idPrefix==='greg' ? state.registreFilters : state.albumRegistreFilters;
   filters[key] = value;
   if(key==='q'){
-    /* Ne reconstruire que le corps du tableau : un re-rendu complet ferait
-       perdre le focus du champ de recherche à chaque frappe. */
+    /* Ne reconstruire que le corps du tableau ET les cartes mobiles : un
+       re-rendu complet ferait perdre le focus du champ de recherche à
+       chaque frappe. Les deux présentations doivent rester en phase, quelle
+       que soit celle visible pour l'utilisateur à cet instant. */
     const rows = idPrefix==='greg' ? state.registreRows : state.albumRegistreRows;
     const showArtistAlbum = idPrefix==='greg';
+    const display = computeRegistreDisplay(filterRegistreRows(rows, filters), showArtistAlbum);
     const tbody = document.getElementById(idPrefix+'-tbody');
-    if(tbody) tbody.innerHTML = registreRowsHTML(filterRegistreRows(rows, filters), showArtistAlbum);
+    if(tbody) tbody.innerHTML = registreRowsHTML(display, showArtistAlbum);
+    const mcards = document.getElementById(idPrefix+'-mcards');
+    if(mcards) mcards.innerHTML = registreMobileCardsHTML(display, showArtistAlbum);
   } else {
     render();
   }
@@ -1754,11 +1869,43 @@ function renderSaveBar(full){
   return html;
 }
 
+/* Sidebar desktop (~1100px+) : élément frère persistant d'#app, jamais
+   touché par render()/app.innerHTML — seul son état actif est mis à jour,
+   à chaque rendu, sans recréer son HTML. Aucun routeur : les liens
+   rappellent les fonctions de navigation déjà existantes. */
+function updateSidebarState(){
+  const active = {
+    'sb-projets': state.view==='list',
+    'sb-registre': state.view==='repertoire',
+    'sb-production': state.view==='detail' || state.view==='stage'
+  };
+  Object.keys(active).forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.classList.toggle('active', active[id]);
+  });
+  const prodLink = document.getElementById('sb-production');
+  /* Contextuelle : seulement quand un titre est réellement ouvert dans la
+     session — jamais une destination libre inventée pour remplir la sidebar. */
+  if(prodLink) prodLink.classList.toggle('disabled', !state.currentProject);
+}
+
+function goToCurrentProduction(){
+  if(!state.currentProject) return;
+  state.view = 'detail';
+  state.currentStageId = null;
+  state.showStageActions = false;
+  render();
+}
+
 function render(){
   const app = document.getElementById('app');
-  /* Le Registre profite de plus de largeur sur desktop (voir #app.app-registre) ;
-     partout ailleurs, l'app garde sa colonne centrale habituelle. */
-  app.className = (state.view==='repertoire' || (state.view==='album' && state.showAlbumRepertoire)) ? 'app-registre' : '';
+  /* LOT 3 : toutes les vues profitent de la largeur disponible à partir de
+     ~760px (#app.app-wide) ; en dessous, .app-wide n'a aucun effet et l'app
+     garde exactement sa colonne mobile actuelle. Le texte (formulaires,
+     notes, objectifs) reste lisible via .content-narrow, appliqué au cas
+     par cas ci-dessous — jamais la vue entière. */
+  app.className = 'app-wide';
+  updateSidebarState();
   if(state.view==='list'){
     const standalone = state.projects.filter(p=>!p.albumId);
     const hasContent = state.albums.length>0 || standalone.length>0;
@@ -1769,6 +1916,7 @@ function render(){
         ${(hasContent || state.editMode) ? `<button class="icon-btn ${state.editMode?'active':''}" onclick="window.__toggleEditMode()" aria-label="${state.editMode?'Terminer':'Modifier'}" title="${state.editMode?'Terminer':'Modifier'}">${state.editMode?'✓':'✎'}</button>` : ''}
       </div>
       ${renderSaveBar(true)}
+      <div class="content-narrow">
       ${state.editMode ? '' : `
       <div class="action-row">
         <button class="btn btn-amber" onclick="window.__toggleCreateForm()">+ Créer un projet</button>
@@ -1792,9 +1940,11 @@ function render(){
         </div>
       `;
     }
+    html += `</div>`; /* fin .content-narrow du bouton/formulaire de création */
 
     if(state.editMode){
       const nSel = countSelected(state.selected);
+      html += `<div class="content-narrow">`;
       html += nSel > 0 ? `
         <div class="sel-bar">
           <span class="sel-count">${nSel} sélectionné${nSel!==1?'s':''}</span>
@@ -1832,22 +1982,25 @@ function render(){
           `;
         });
       }
+      html += `</div>`; /* fin .content-narrow du mode édition */
       app.innerHTML = html;
       return;
     }
 
     if(!hasContent && !state.showCreateForm){
-      html += `<div class="empty"><p>Aucun morceau en cours.</p><p>Crée un projet pour démarrer : un morceau seul ou plusieurs titres à suivre ensemble.</p></div>`;
+      html += `<div class="content-narrow"><div class="empty"><p>Aucun morceau en cours.</p><p>Crée un projet pour démarrer : un morceau seul ou plusieurs titres à suivre ensemble.</p></div></div>`;
     } else {
+      /* Grille auto-adaptable sur desktop/tablette (§7) : mêmes cartes,
+         simplement disposées en colonnes quand la largeur le permet. */
       if(state.albums.length){
         html += `<div class="section-label">Albums & listes de titres</div>`;
         const sortedAlbums = [...state.albums].sort((a,b)=>b.createdAt-a.createdAt);
-        html += sortedAlbums.map(meta=>`<div class="album-card-placeholder" data-id="${meta.id}"></div>`).join('');
+        html += `<div class="cards-grid">` + sortedAlbums.map(meta=>`<div class="album-card-placeholder" data-id="${meta.id}"></div>`).join('') + `</div>`;
       }
       if(standalone.length){
         html += `<div class="section-label">Titres</div>`;
         const sortedStandalone = [...standalone].sort((a,b)=>b.createdAt-a.createdAt);
-        html += sortedStandalone.map(meta=>`<div class="project-card-placeholder" data-id="${meta.id}"></div>`).join('');
+        html += `<div class="cards-grid">` + sortedStandalone.map(meta=>`<div class="project-card-placeholder" data-id="${meta.id}"></div>`).join('') + `</div>`;
       }
     }
     app.innerHTML = html;
@@ -1871,7 +2024,7 @@ function render(){
       </div>
       ${state.registreRows.length===0
         ? `<div class="empty"><p>Aucun album pour l’instant.</p><p>Crée un projet pour démarrer ton registre.</p></div>`
-        : registreControlsHTML(state.registreRows, state.registreFilters, 'greg', true) + registreTableHTML(filtered, true, 'greg')
+        : registreControlsHTML(state.registreRows, state.registreFilters, 'greg', true) + registreResultsHTML(filtered, true, 'greg')
       }
     `;
     app.innerHTML = html;
@@ -1892,6 +2045,7 @@ function render(){
         <button class="icon-btn ${state.albumEditMode?'active':''}" onclick="window.__toggleAlbumEditMode()" aria-label="${state.albumEditMode?'Terminer':'Modifier'}" title="${state.albumEditMode?'Terminer':'Modifier'}">${state.albumEditMode?'✓':'✎'}</button>
       </div>
       ${renderSaveBar(false)}
+      <div class="content-narrow">
       <div class="album-head">
         <span class="album-badge ${badgeClass}">${badgeLabel}</span>
         <h2>${albumDisplayName}</h2>
@@ -1939,15 +2093,17 @@ function render(){
     }
     html += `</div>`;
     if(state.albumEditMode) html = html.replace('<button class="add-stage-btn" onclick="window.__toggleNewSongForm()">+ Ajouter un titre</button>','');
+    html += `</div>`; /* fin .content-narrow de l'en-tête d'album */
 
     if((a.songIds||[]).length===0 && !state.showNewSongForm){
       const noun = a.type==='liste' ? 'cette liste' : (a.type==='single' ? 'ce projet' : 'cet album');
-      html += `<div class="empty"><p>Aucun titre dans ${noun} pour l’instant.</p><p>Ajoute le premier titre à suivre.</p></div>`;
+      html += `<div class="content-narrow"><div class="empty"><p>Aucun titre dans ${noun} pour l’instant.</p><p>Ajoute le premier titre à suivre.</p></div></div>`;
     } else if(state.showAlbumRepertoire){
       const filtered = filterRegistreRows(state.albumRegistreRows, state.albumRegistreFilters);
-      html += registreControlsHTML(state.albumRegistreRows, state.albumRegistreFilters, 'areg', false) + registreTableHTML(filtered, false, 'areg');
+      html += registreControlsHTML(state.albumRegistreRows, state.albumRegistreFilters, 'areg', false) + registreResultsHTML(filtered, false, 'areg');
     } else if(state.albumEditMode){
       const nSel = countSelected(state.albumSelected);
+      html += `<div class="content-narrow">`;
       html += nSel > 0 ? `
         <div class="sel-bar">
           <span class="sel-count">${nSel} sélectionné${nSel!==1?'s':''}</span>
@@ -1971,8 +2127,9 @@ function render(){
           </div>
         `;
       });
+      html += `</div>`; /* fin .content-narrow du mode édition des titres */
     } else {
-      html += (a.songIds||[]).map(sid=>`<div class="project-card-placeholder" data-id="${sid}"></div>`).join('');
+      html += `<div class="cards-grid">` + (a.songIds||[]).map(sid=>`<div class="project-card-placeholder" data-id="${sid}"></div>`).join('') + `</div>`;
     }
 
     app.innerHTML = html;
@@ -2018,6 +2175,7 @@ function render(){
       </div>
       ${(p.albumId && state.currentAlbumName) ? `<div class="album-breadcrumb" onclick="window.__backFromDetail()">↳ ${escapeHtml(state.currentAlbumName)}</div>` : ''}
       ${renderSaveBar(false)}
+      <div class="content-narrow">
       <div class="detail-head">
         <input class="title-input" value="${escapeHtml(p.title)}" onchange="window.__updateField('title', this.value)">
         <input class="artist-input" value="${escapeHtml(p.artist)}" placeholder="Artiste" onchange="window.__updateField('artist', this.value)">
@@ -2069,11 +2227,14 @@ function render(){
           <button onclick="window.__addTrackFromInput()">+</button>
         </div>
       </div>
-    `;
+      </div>
+    `; /* fin .content-narrow de l'en-tête + Répertoire + Pistes */
 
     /* Tableau de bord : une carte compacte par étape (numéro, icône, nom,
        barre + %, statut, tâches). Le détail (tâches/notes/objectif) vit sur
-       l'écran dédié à l'étape — voir state.view==='stage' plus bas. */
+       l'écran dédié à l'étape — voir state.view==='stage' plus bas.
+       Grille WIDE, volontairement hors de .content-narrow : c'est elle qui
+       profite de l'élargissement du Lot 3 (auto-fill, zéro CSS nouveau). */
     html += `<div class="stage-grid">`;
     (p.stages||[]).forEach((s, idx)=>{
       const {done,total} = stageProgress(s);
@@ -2095,7 +2256,7 @@ function render(){
     });
     html += `</div>`;
 
-    html += `<div class="add-stage-block">`;
+    html += `<div class="content-narrow"><div class="add-stage-block">`;
     if(state.showAddStage){
       html += `
         <div class="add-stage-form">
@@ -2117,7 +2278,8 @@ function render(){
         <button class="btn btn-ghost btn-danger" onclick="window.__deleteProject()">🗑 Supprimer ce titre</button>
       </div>` : ''}
       <div class="footer-note">Pense à exporter une sauvegarde après une grosse session</div>
-    `;
+      </div>
+    `; /* fin .content-narrow */
 
     app.innerHTML = html;
 
@@ -2145,6 +2307,7 @@ function render(){
         <button class="stage-view-actions-btn" onclick="window.__toggleStageActions()" aria-label="Actions">⋯</button>
       </div>
       ${renderSaveBar(false)}
+      <div class="content-narrow">
       <div class="stage-view-title">
         <div>
           <div class="stage-view-eyebrow">Étape ${String(idx+1).padStart(2,'0')}</div>
@@ -2175,7 +2338,8 @@ function render(){
       </div>
       <div class="notes-label">Notes</div>
       <textarea placeholder="Notes sur cette étape…" onchange="window.__updateNotes('${s.id}', this.value)">${escapeHtml(s.notes||'')}</textarea>
-    `;
+      </div>
+    `; /* fin .content-narrow — écran d'étape volontairement inchangé (Lot 2 gelé) */
     app.innerHTML = html;
   }
 }
@@ -2224,6 +2388,7 @@ window.__back = backToList;
 window.__openRepertoireModule = openRepertoireModule;
 window.__backFromDetail = backFromDetail;
 window.__openStageView = openStageView;
+window.__goToProduction = goToCurrentProduction;
 window.__backFromStage = backFromStage;
 window.__toggleStageActions = ()=>{ state.showStageActions = !state.showStageActions; render(); };
 window.__editStageObjectif = editStageObjectif;
