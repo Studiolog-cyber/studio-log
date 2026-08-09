@@ -354,6 +354,19 @@
 
   .dash-access-row{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 4px;}
 
+  /* ================================================================
+     LOT 5 — Catalogue Artistes/Albums. Réutilise .album-card (mêmes
+     règles, même classe) pour les cartes album ; seule .artist-card
+     est réellement nouvelle, calquée sur .album-card à l'identique.
+     ================================================================ */
+  .artist-card{
+    background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:14px 16px;margin-bottom:10px;cursor:pointer;
+  }
+  .artist-card:active{background:var(--surface-2);}
+  .artist-card-counts{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);margin-top:10px;}
+  .cards-grid > .artist-card{margin-bottom:0;}
+
   #sidebar{display:none;}
   @media (min-width:1100px){
     body{display:flex;align-items:flex-start;}
@@ -565,6 +578,8 @@
   <button class="sidebar-link" id="sb-dashboard" onclick="window.__openDashboardView()">🏠 Tableau de bord</button>
   <button class="sidebar-link" id="sb-registre" onclick="window.__openRepertoireModule()">📋 Registre</button>
   <button class="sidebar-link" id="sb-production" onclick="window.__goToProduction()">🎛 Production</button>
+  <button class="sidebar-link" id="sb-artists" onclick="window.__openArtistsView()">🎤 Artistes</button>
+  <button class="sidebar-link" id="sb-albums" onclick="window.__openAlbumsView()">💿 Albums</button>
 </nav>
 <div id="app"><div class="loading">Chargement…</div></div>
 <input type="file" id="import-file" accept="application/json,.json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
@@ -673,7 +688,11 @@ let state = {
   registreRows:[], registreFilters:{q:'',artist:'',album:'',etat:'',validated:'',progress:''},
   albumRegistreRows:[], albumRegistreFilters:{q:'',artist:'',album:'',etat:'',validated:'',progress:''},
   songEditMode:false,
-  currentStageId:null, showStageActions:false, showAddStage:false
+  currentStageId:null, showStageActions:false, showAddStage:false,
+  /* LOT 5 — d'où revenir après Production/un album : jamais persisté
+     (pas de localStorage), remis à plat à chaque navigation de haut niveau. */
+  navigationContext:{type:'list'}, albumReturnTo:null,
+  currentArtist:null, artistsFilter:'', albumsFilters:{q:'',artist:'',type:'',etat:''}
 };
 let pendingCreateType = 'album';
 
@@ -1163,6 +1182,7 @@ function backToList(){
      sur l'accueil avec les cases à cocher déjà actives. */
   state.editMode=false;
   state.selected={};
+  state.navigationContext = {type:'list'};
   render();
 }
 
@@ -1405,10 +1425,32 @@ async function openRepertoireModule(){
   state.registreRows = rows;
   state.registreFilters = {q:'', artist:'', album:'', etat:'', validated:'', progress:''};
   state.view = 'repertoire';
+  state.navigationContext = {type:'repertoire'};
   render();
 }
 
+/* LOT 5 — retour depuis Production vers l'écran d'où le titre a été ouvert.
+   state.navigationContext est positionné une seule fois, par les fonctions
+   qui OUVRENT chaque écran (backToList, openDashboardView,
+   openRepertoireModule, openAlbum, openArtistsView, openArtistView,
+   openAlbumsView, createDossier, createAlbum) — jamais par openProject()
+   lui-même, qui n'a pas besoin de savoir d'où il est appelé : le contexte
+   est déjà correct dans state au moment où un titre est cliqué, quel que
+   soit le mécanisme du clic (attribut onclick statique ou hydrateProjectPlaceholders).
+   Repli explicite sur le comportement historique (album du titre, sinon
+   liste) si le contexte est absent ou non reconnu — aucune régression
+   possible même sur un chemin oublié. */
 function backFromDetail(){
+  const ctx = state.navigationContext;
+  if(ctx){
+    if(ctx.type==='dashboard'){ openDashboardView(); return; }
+    if(ctx.type==='repertoire'){ openRepertoireModule(); return; }
+    if(ctx.type==='artist'){ openArtistView(ctx.artistKey); return; }
+    if(ctx.type==='artists'){ openArtistsView(); return; }
+    if(ctx.type==='albums'){ openAlbumsView(); return; }
+    if(ctx.type==='album' && ctx.albumId){ openAlbum(ctx.albumId); return; }
+    if(ctx.type==='list'){ backToList(); return; }
+  }
   if(state.currentProject && state.currentProject.albumId){
     openAlbum(state.currentProject.albumId);
   } else {
@@ -1434,15 +1476,30 @@ async function openAlbum(id){
   state.albumEditMode = false;
   state.albumSelected = {};
   state.showAlbumRepertoire = false;
+  state.navigationContext = {type:'album', albumId:id};
   render();
 }
 
+/* LOT 5 — le bouton retour de l'écran Album revient, par défaut, à la
+   liste des projets (comportement historique, inchangé pour tous les
+   chemins existants : accueil, Dashboard, Registre). state.albumReturnTo
+   n'est positionné QUE par les nouveaux écrans Artiste/Artistes/Albums
+   avant d'ouvrir un album — s'il est absent, rien ne change ici. */
 function backToListFromAlbum(){
-  state.view = 'list';
+  const returnTo = state.albumReturnTo;
+  state.albumReturnTo = null;
   state.currentAlbum = null;
   state.currentAlbumId = null;
   state.editMode = false;
   state.selected = {};
+  if(returnTo){
+    if(returnTo.type==='artist'){ openArtistView(returnTo.artistKey); return; }
+    if(returnTo.type==='artists'){ openArtistsView(); return; }
+    if(returnTo.type==='albums'){ openAlbumsView(); return; }
+    if(returnTo.type==='dashboard'){ openDashboardView(); return; }
+  }
+  state.view = 'list';
+  state.navigationContext = {type:'list'};
   render();
 }
 
@@ -1495,6 +1552,7 @@ async function createAlbum(name, type){
   state.currentAlbum = a;
   state.currentAlbumId = a.id;
   state.view = 'album';
+  state.navigationContext = {type:'album', albumId:a.id};
   render();
   await saveAlbum(a);
   await saveAlbumsIndex(state.albums);
@@ -1541,6 +1599,7 @@ async function createDossier(artist, name, count, type){
      « Titre 1, 2, 3… » sont signalés par un rappel discret à la place. */
   state.albumEditMode = false;
   state.view = 'album';
+  state.navigationContext = {type:'album', albumId:a.id};
   render();
   for(const p of songs){ await saveProject(p); }
   await saveIndex(state.projects);
@@ -1944,6 +2003,36 @@ async function loadDashboardData(){
   return {rows, projects};
 }
 
+/* LOT 5 — regroupe des titres déjà chargés par albumId. Extrait tel quel
+   (même formule, même résultat) du Dashboard, où cette boucle vivait en
+   ligne ; réutilisée maintenant aussi par les vues Albums et Artiste. */
+function groupProjectsByAlbum(projects){
+  const map = {};
+  projects.forEach(p=>{ if(p.albumId) (map[p.albumId] = map[p.albumId] || []).push(p); });
+  return map;
+}
+
+/* LOT 5 — regroupe les lignes/titres déjà chargés (loadDashboardData) par
+   artiste. Aucune entité Artiste : la clé est simplement r.artist, une
+   chaîne vide regroupant tous les titres sans artiste renseigné. rows[i]
+   et projects[i] désignent le même titre (même ordre, produit par
+   loadDashboardData) — zippés ici par index, pas de second chargement. */
+function groupProjectsByArtist(rows, projects){
+  const groups = {};
+  rows.forEach((r,i)=>{
+    const key = r.artist || '';
+    if(!groups[key]) groups[key] = {artist:key, rows:[], projects:[], albumIds:new Set()};
+    groups[key].rows.push(r);
+    groups[key].projects.push(projects[i]);
+    if(r.albumId) groups[key].albumIds.add(r.albumId);
+  });
+  return Object.values(groups);
+}
+
+function displayArtistName(artist){
+  return artist ? artist : 'Artiste non renseigné';
+}
+
 /* Répartition par état sur les 6 valeurs d'ETATS. Distincte de
    registreCounts() (Lot 1, qui n'en garde que 4 pour ses propres
    compteurs) : celle-ci est additive, ne remplace rien, et sert
@@ -1970,7 +2059,82 @@ async function openDashboardView(){
   state.dashboardRows = rows;
   state.dashboardProjects = projects;
   state.view = 'dashboard';
+  state.navigationContext = {type:'dashboard'};
   render();
+}
+
+/* ==================================================================
+   LOT 5 — CATALOGUE : Artistes / Albums. Vues purement calculées,
+   même socle de données que le Dashboard (loadDashboardData(), déjà
+   étendu au Lot 4 pour inclure les titres sans album) — aucune entité
+   Artiste, aucune nouvelle clé de stockage.
+   ================================================================== */
+async function openArtistsView(){
+  const {rows, projects} = await loadDashboardData();
+  state.dashboardRows = rows;
+  state.dashboardProjects = projects;
+  state.artistsFilter = '';
+  state.view = 'artists';
+  state.navigationContext = {type:'artists'};
+  render();
+}
+
+async function openArtistView(artistKey){
+  const {rows, projects} = await loadDashboardData();
+  state.dashboardRows = rows;
+  state.dashboardProjects = projects;
+  state.currentArtist = artistKey || '';
+  state.view = 'artist';
+  state.navigationContext = {type:'artist', artistKey: state.currentArtist};
+  render();
+}
+
+function backFromArtist(){
+  state.view = 'artists';
+  render();
+}
+
+async function openAlbumsView(){
+  const {rows, projects} = await loadDashboardData();
+  state.dashboardRows = rows;
+  state.dashboardProjects = projects;
+  state.albumsFilters = {q:'', artist:'', type:'', etat:''};
+  state.view = 'albums';
+  state.navigationContext = {type:'albums'};
+  render();
+}
+
+/* Petits relais qui mémorisent où revenir avant d'ouvrir un album — le
+   bouton retour de l'écran Album (backToListFromAlbum) lit ensuite
+   state.albumReturnTo. openAlbum() lui-même n'est pas modifié. */
+function openAlbumFromArtist(albumId, artistKey){
+  state.albumReturnTo = {type:'artist', artistKey};
+  openAlbum(albumId);
+}
+function openAlbumFromAlbums(albumId){
+  state.albumReturnTo = {type:'albums'};
+  openAlbum(albumId);
+}
+function openAlbumFromDashboard(albumId){
+  state.albumReturnTo = {type:'dashboard'};
+  openAlbum(albumId);
+}
+
+function filterArtists(value){
+  state.artistsFilter = value;
+  render();
+  const el = document.getElementById('artists-search');
+  if(el){ el.focus(); const v = el.value; el.value = ''; el.value = v; }
+}
+
+function filterAlbums(key, value){
+  state.albumsFilters = state.albumsFilters || {q:'',artist:'',type:'',etat:''};
+  state.albumsFilters[key] = value;
+  render();
+  if(key==='q'){
+    const el = document.getElementById('albums-search');
+    if(el){ el.focus(); const v = el.value; el.value = ''; el.value = v; }
+  }
 }
 
 /* Sidebar desktop (~1100px+) : élément frère persistant d'#app, jamais
@@ -1981,7 +2145,9 @@ function updateSidebarState(){
   const active = {
     'sb-dashboard': state.view==='dashboard',
     'sb-registre': state.view==='repertoire',
-    'sb-production': state.view==='detail' || state.view==='stage'
+    'sb-production': state.view==='detail' || state.view==='stage',
+    'sb-artists': state.view==='artists' || state.view==='artist',
+    'sb-albums': state.view==='albums'
   };
   Object.keys(active).forEach(id=>{
     const el = document.getElementById(id);
@@ -2018,6 +2184,8 @@ function render(){
         <div class="brand"><h1>Studio Log</h1><span>${state.projects.length} titre${state.projects.length!==1?'s':''}</span></div>
         <button class="icon-btn" onclick="window.__openDashboardView()" aria-label="Tableau de bord" title="Tableau de bord">📊</button>
         ${hasContent ? `<button class="icon-btn" onclick="window.__openRepertoireModule()" aria-label="Registre" title="Registre">📋</button>` : ''}
+        ${hasContent ? `<button class="icon-btn" onclick="window.__openArtistsView()" aria-label="Artistes" title="Artistes">🎤</button>` : ''}
+        ${hasContent ? `<button class="icon-btn" onclick="window.__openAlbumsView()" aria-label="Albums" title="Albums">💿</button>` : ''}
         ${(hasContent || state.editMode) ? `<button class="icon-btn ${state.editMode?'active':''}" onclick="window.__toggleEditMode()" aria-label="${state.editMode?'Terminer':'Modifier'}" title="${state.editMode?'Terminer':'Modifier'}">${state.editMode?'✓':'✎'}</button>` : ''}
       </div>
       ${renderSaveBar(true)}
@@ -2133,8 +2301,7 @@ function render(){
       html += `<div class="empty"><p>Aucun titre pour l’instant.</p><p>Crée un projet pour voir apparaître ton tableau de bord.</p></div>`;
     } else {
       const watchlist = dashboardWatchlist(rows);
-      const projectsByAlbum = {};
-      projects.forEach(p=>{ if(p.albumId) (projectsByAlbum[p.albumId] = projectsByAlbum[p.albumId] || []).push(p); });
+      const projectsByAlbum = groupProjectsByAlbum(projects);
       const sortedAlbums = [...state.albums].sort((a,b)=>b.createdAt-a.createdAt);
 
       html += `
@@ -2208,7 +2375,7 @@ function render(){
               const badgeLabel = meta.type==='liste' ? 'Liste de titres' : (meta.type==='single' ? 'Titre' : 'Album');
               const displayName = meta.artist ? `${escapeHtml(meta.artist)} — ${escapeHtml(meta.name)}` : escapeHtml(meta.name);
               return `
-                <div class="album-card" onclick="window.__openAlbum('${meta.id}')">
+                <div class="album-card" onclick="window.__openAlbumFromDashboard('${meta.id}')">
                   <div class="pc-top">
                     <div>
                       <span class="album-badge ${badgeClass}">${badgeLabel}</span>
@@ -2230,6 +2397,179 @@ function render(){
         <button class="btn" onclick="window.__openRepertoireModule()">Voir le Registre</button>
       </div>
     `;
+    app.innerHTML = html;
+  } else if(state.view==='artists'){
+    const rows = state.dashboardRows || [];
+    const projects = state.dashboardProjects || [];
+    const groups = groupProjectsByArtist(rows, projects);
+    const q = (state.artistsFilter||'').trim().toLowerCase();
+    const filtered = (q ? groups.filter(g=>displayArtistName(g.artist).toLowerCase().includes(q)) : groups)
+      .sort((a,b)=>displayArtistName(a.artist).localeCompare(displayArtistName(b.artist),'fr'));
+    let html = `
+      <div class="rep-module-title">
+        <h2>Artistes</h2>
+        <div class="rep-module-sub">Calculée à partir du catalogue — clique un artiste pour voir ses albums et titres.</div>
+      </div>
+      <div class="rep-filters">
+        <input type="search" id="artists-search" placeholder="🔎 Rechercher un artiste" value="${escapeHtml(state.artistsFilter||'')}" oninput="window.__filterArtists(this.value)">
+      </div>
+    `;
+    if(groups.length===0){
+      html += `<div class="empty"><p>Aucun titre pour l’instant.</p><p>Crée un projet pour voir apparaître tes artistes.</p></div>`;
+    } else if(filtered.length===0){
+      html += `<div class="empty-inline">Aucun artiste ne correspond à la recherche.</div>`;
+    } else {
+      html += `<div class="cards-grid">` + filtered.map(g=>{
+        const name = displayArtistName(g.artist);
+        const c = countsByEtat(g.rows);
+        const prog = computeAlbumProgress(g.projects);
+        return `
+          <div class="artist-card" onclick="window.__openArtistView('${encodeURIComponent(g.artist)}')">
+            <div class="pc-top">
+              <div>
+                <span class="album-badge type-album">🎤 Artiste</span>
+                <div class="pc-title" style="margin-top:6px;">${escapeHtml(name)}</div>
+                <div class="album-count">${g.albumIds.size} album${g.albumIds.size!==1?'s':''} · ${g.rows.length} titre${g.rows.length!==1?'s':''}</div>
+              </div>
+              <div class="pc-pct">${prog.pct}%</div>
+            </div>
+            ${renderVU(prog.pct)}
+            <div class="artist-card-counts">${c.aproduire} à produire · ${c.encours} en cours · ${c.avalider} à valider · ${c.termine} terminé${c.termine!==1?'s':''}${c.bloque?' · '+c.bloque+' bloqué'+(c.bloque!==1?'s':''):''}</div>
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
+    app.innerHTML = html;
+  } else if(state.view==='artist'){
+    const artistKey = state.currentArtist || '';
+    const allRows = state.dashboardRows || [];
+    const allProjects = state.dashboardProjects || [];
+    const idxByRow = new Map(allRows.map((r,i)=>[r.id,i]));
+    const rows = allRows.filter(r=>(r.artist||'')===artistKey)
+      .sort((x,y)=>(x.album||'').localeCompare(y.album||'','fr') || (x.title||'').localeCompare(y.title||'','fr'));
+    const projects = rows.map(r=>allProjects[idxByRow.get(r.id)]).filter(Boolean);
+    const name = displayArtistName(artistKey);
+    const counts = countsByEtat(rows);
+    const prog = computeAlbumProgress(projects);
+    const albumIds = [...new Set(rows.filter(r=>r.albumId).map(r=>r.albumId))];
+    const albumsOfArtist = state.albums.filter(a=>albumIds.includes(a.id)).sort((a,b)=>b.createdAt-a.createdAt);
+    const byAlbum = groupProjectsByAlbum(projects);
+    let html = `
+      <div class="backrow">
+        <button class="btn btn-ghost" onclick="window.__backFromArtist()">← Artistes</button>
+      </div>
+      <div class="rep-module-title">
+        <h2>🎤 ${escapeHtml(name)}</h2>
+        <div class="rep-module-sub">${rows.length} titre${rows.length!==1?'s':''} · ${albumsOfArtist.length} album${albumsOfArtist.length!==1?'s':''} · Progression ${prog.pct}%</div>
+      </div>
+      <div class="rep-counters">
+        <div><b>${counts.termine}</b><span>Terminés</span></div>
+        <div><b>${counts.encours}</b><span>En cours</span></div>
+        <div><b>${counts.aproduire}</b><span>À produire</span></div>
+        <div><b>${counts.avalider}</b><span>À valider</span></div>
+        <div class="rep-count-bloque"><b>${counts.bloque}</b><span>Bloqués</span></div>
+      </div>
+    `;
+    if(albumsOfArtist.length>0){
+      html += `<div class="section-label">Albums</div><div class="cards-grid">` + albumsOfArtist.map(meta=>{
+        const songs = byAlbum[meta.id] || [];
+        const ap = computeAlbumProgress(songs);
+        const badgeClass = meta.type==='liste' ? 'type-liste' : (meta.type==='single' ? 'type-single' : 'type-album');
+        const badgeLabel = meta.type==='liste' ? 'Liste de titres' : (meta.type==='single' ? 'Titre' : 'Album');
+        return `
+          <div class="album-card" onclick="window.__openAlbumFromArtist('${meta.id}','${encodeURIComponent(artistKey)}')">
+            <div class="pc-top">
+              <div>
+                <span class="album-badge ${badgeClass}">${badgeLabel}</span>
+                <div class="pc-title" style="margin-top:6px;">${escapeHtml(meta.name)}</div>
+                <div class="album-count">${songs.length} titre${songs.length!==1?'s':''}</div>
+              </div>
+              <div class="pc-pct">${ap.pct}%</div>
+            </div>
+            ${renderVU(ap.pct)}
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
+    html += `<div class="section-label">Titres</div>`;
+    html += rows.length===0
+      ? `<div class="empty-inline">Aucun titre pour cet artiste.</div>`
+      : registreResultsHTML(rows, true, 'aart');
+    app.innerHTML = html;
+  } else if(state.view==='albums'){
+    const rows = state.dashboardRows || [];
+    const projects = state.dashboardProjects || [];
+    const byAlbum = groupProjectsByAlbum(projects);
+    const rowsByAlbum = {};
+    rows.forEach(r=>{ if(r.albumId) (rowsByAlbum[r.albumId] = rowsByAlbum[r.albumId] || []).push(r); });
+    const f = state.albumsFilters || {q:'',artist:'',type:'',etat:''};
+    const artists = [...new Set(state.albums.map(a=>a.artist).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+
+    let list = [...state.albums];
+    const q = (f.q||'').trim().toLowerCase();
+    if(q) list = list.filter(a=>a.name.toLowerCase().includes(q) || (a.artist||'').toLowerCase().includes(q));
+    if(f.artist) list = list.filter(a=>(a.artist||'')===f.artist);
+    if(f.type) list = list.filter(a=>a.type===f.type);
+    if(f.etat) list = list.filter(a=>(rowsByAlbum[a.id]||[]).some(r=>r.etat===f.etat));
+    list.sort((a,b)=>b.createdAt-a.createdAt);
+
+    let html = `
+      <div class="rep-module-title">
+        <h2>Albums</h2>
+        <div class="rep-module-sub">Catalogue de tous les albums et listes de titres.</div>
+      </div>
+      <div class="rep-filters">
+        <input type="search" id="albums-search" placeholder="🔎 Rechercher un album" value="${escapeHtml(f.q||'')}" oninput="window.__filterAlbums('q',this.value)">
+        ${artists.length>1 ? `<select onchange="window.__filterAlbums('artist',this.value)">
+          <option value="" ${!f.artist?'selected':''}>Artiste</option>
+          ${artists.map(a=>`<option value="${escapeHtml(a)}" ${f.artist===a?'selected':''}>${escapeHtml(a)}</option>`).join('')}
+        </select>` : ''}
+        <select onchange="window.__filterAlbums('type',this.value)">
+          <option value="" ${!f.type?'selected':''}>Type</option>
+          <option value="album" ${f.type==='album'?'selected':''}>Album</option>
+          <option value="liste" ${f.type==='liste'?'selected':''}>Liste de titres</option>
+          <option value="single" ${f.type==='single'?'selected':''}>Titre</option>
+        </select>
+        <select onchange="window.__filterAlbums('etat',this.value)">
+          <option value="" ${!f.etat?'selected':''}>État</option>
+          ${ETATS.map(e=>`<option value="${e.key}" ${f.etat===e.key?'selected':''}>${e.emoji} ${e.label}</option>`).join('')}
+        </select>
+      </div>
+    `;
+    if(state.albums.length===0){
+      html += `<div class="empty"><p>Aucun album pour l’instant.</p></div>`;
+    } else if(list.length===0){
+      html += `<div class="empty-inline">Aucun album ne correspond aux filtres.</div>`;
+    } else {
+      html += `<div class="cards-grid">` + list.map(meta=>{
+        const songs = byAlbum[meta.id] || [];
+        const ap = computeAlbumProgress(songs);
+        const badgeClass = meta.type==='liste' ? 'type-liste' : (meta.type==='single' ? 'type-single' : 'type-album');
+        const badgeLabel = meta.type==='liste' ? 'Liste de titres' : (meta.type==='single' ? 'Titre' : 'Album');
+        const artistLine = meta.artist ? escapeHtml(meta.artist) : 'Artiste non renseigné';
+        let matchLine = '';
+        if(f.etat){
+          const n = (rowsByAlbum[meta.id]||[]).filter(r=>r.etat===f.etat).length;
+          const etatDef = ETATS.find(e=>e.key===f.etat);
+          matchLine = `<div class="album-count">${n} titre${n!==1?'s':''} ${escapeHtml(etatDef.label.toLowerCase())}</div>`;
+        }
+        return `
+          <div class="album-card" onclick="window.__openAlbumFromAlbums('${meta.id}')">
+            <div class="pc-top">
+              <div>
+                <span class="album-badge ${badgeClass}">${badgeLabel}</span>
+                <div class="pc-artist">${artistLine}</div>
+                <div class="pc-title" style="margin-top:2px;">${escapeHtml(meta.name)}</div>
+                <div class="album-count">${songs.length} titre${songs.length!==1?'s':''}</div>
+                ${matchLine}
+              </div>
+              <div class="pc-pct">${ap.pct}%</div>
+            </div>
+            ${renderVU(ap.pct)}
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
     app.innerHTML = html;
   } else if(state.view==='repertoire'){
     const filtered = filterRegistreRows(state.registreRows, state.registreFilters);
@@ -2607,6 +2947,15 @@ window.__back = backToList;
 window.__openRepertoireModule = openRepertoireModule;
 window.__openDashboardView = openDashboardView;
 window.__openAlbum = openAlbum;
+window.__openArtistsView = openArtistsView;
+window.__openArtistView = (encoded)=>openArtistView(decodeURIComponent(encoded));
+window.__backFromArtist = backFromArtist;
+window.__openAlbumsView = openAlbumsView;
+window.__openAlbumFromArtist = (albumId, encodedArtist)=>openAlbumFromArtist(albumId, decodeURIComponent(encodedArtist));
+window.__openAlbumFromAlbums = openAlbumFromAlbums;
+window.__openAlbumFromDashboard = openAlbumFromDashboard;
+window.__filterArtists = filterArtists;
+window.__filterAlbums = filterAlbums;
 window.__backFromDetail = backFromDetail;
 window.__openStageView = openStageView;
 window.__goToProduction = goToCurrentProduction;
