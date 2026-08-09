@@ -684,7 +684,7 @@ let state = {
   showNewForm:false, showNewAlbumForm:false, newAlbumType:'album', showNewSongForm:false,
   showCreateForm:false,
   editMode:false, selected:{},
-  albumEditMode:false, albumSelected:{}, showAlbumRepertoire:false,
+  albumEditMode:false, albumSelected:{}, showAlbumRepertoire:false, albumArtistOtherMode:false,
   registreRows:[], registreFilters:{q:'',artist:'',album:'',etat:'',validated:'',progress:''},
   albumRegistreRows:[], albumRegistreFilters:{q:'',artist:'',album:'',etat:'',validated:'',progress:''},
   songEditMode:false,
@@ -692,7 +692,8 @@ let state = {
   /* LOT 5 — d'où revenir après Production/un album : jamais persisté
      (pas de localStorage), remis à plat à chaque navigation de haut niveau. */
   navigationContext:{type:'list'}, albumReturnTo:null,
-  currentArtist:null, artistsFilter:'', albumsFilters:{q:'',artist:'',type:'',etat:''}
+  currentArtist:null, artistsFilter:'', albumsFilters:{q:'',artist:'',type:'',etat:''},
+  showArtistsCreateForm:false, showAlbumsCreateForm:false
 };
 let pendingCreateType = 'album';
 
@@ -987,6 +988,85 @@ async function renameStandaloneArtist(id, value){
   const p = await loadProject(id);
   if(p){ p.artist = v; await saveProject(p); }
   await saveIndex(state.projects);
+}
+
+/* ==================================================================
+   LOT 6 — gestion Artiste, sans nouvelle entité : artist reste une
+   chaîne sur chaque album/titre sans album (inchangé). « Renommer » et
+   « détacher » un artiste sont de simples mises à jour en lot des
+   enregistrements qui portent actuellement ce nom — même mécanique que
+   renameAlbumInline()/renameStandaloneArtist(), juste bouclée. Aucune
+   clé de stockage nouvelle, aucune migration.
+   ================================================================== */
+
+/* Renomme un artiste sur tous ses albums et titres sans album. Met
+   aussi à jour p.artist des titres à l'intérieur des albums renommés
+   (jamais lu pour l'affichage — l'artiste de l'album fait foi — mais
+   gardé cohérent pour éviter une donnée interne trompeuse). Si next
+   correspond exactement à un artiste déjà existant, aucune fusion
+   spéciale à coder : les deux catalogues se regroupent naturellement
+   sous le même nom, comme n'importe quel groupProjectsByArtist(). */
+async function renameArtist(oldName, next){
+  const trimmed = (next||'').trim();
+  if(!trimmed || trimmed===oldName) return;
+  for(const meta of state.albums){
+    if((meta.artist||'')!==oldName) continue;
+    meta.artist = trimmed;
+    const a = await loadAlbum(meta.id);
+    if(a){
+      a.artist = trimmed;
+      await saveAlbum(a);
+      for(const sid of (a.songIds||[])){
+        const p = await loadProject(sid);
+        if(p && p.artist!==trimmed){ p.artist = trimmed; await saveProject(p); }
+      }
+    }
+  }
+  await saveAlbumsIndex(state.albums);
+  for(const meta of state.projects){
+    if(meta.albumId) continue;
+    if((meta.artist||'')!==oldName) continue;
+    meta.artist = trimmed;
+    const p = await loadProject(meta.id);
+    if(p){ p.artist = trimmed; await saveProject(p); }
+  }
+  await saveIndex(state.projects);
+}
+
+/* Détache un artiste (option validée : jamais de suppression de
+   contenu). Ses albums et titres sans album deviennent « Artiste non
+   renseigné » — aucun titre, aucune progression, aucune donnée de
+   Production n'est touchée. */
+async function deleteArtist(name){
+  for(const meta of state.albums){
+    if((meta.artist||'')!==name) continue;
+    meta.artist = '';
+    const a = await loadAlbum(meta.id);
+    if(a){
+      a.artist = '';
+      await saveAlbum(a);
+      for(const sid of (a.songIds||[])){
+        const p = await loadProject(sid);
+        if(p && p.artist){ p.artist = ''; await saveProject(p); }
+      }
+    }
+  }
+  await saveAlbumsIndex(state.albums);
+  for(const meta of state.projects){
+    if(meta.albumId) continue;
+    if((meta.artist||'')!==name) continue;
+    meta.artist = '';
+    const p = await loadProject(meta.id);
+    if(p){ p.artist = ''; await saveProject(p); }
+  }
+  await saveIndex(state.projects);
+}
+
+function allArtistNames(){
+  const set = new Set();
+  state.albums.forEach(a=>{ if(a.artist) set.add(a.artist); });
+  state.projects.forEach(p=>{ if(!p.albumId && p.artist) set.add(p.artist); });
+  return [...set].sort((a,b)=>a.localeCompare(b,'fr'));
 }
 
 async function removeAlbumById(id){
@@ -1476,6 +1556,7 @@ async function openAlbum(id){
   state.albumEditMode = false;
   state.albumSelected = {};
   state.showAlbumRepertoire = false;
+  state.albumArtistOtherMode = false;
   state.navigationContext = {type:'album', albumId:id};
   render();
 }
@@ -1961,6 +2042,31 @@ function hydrateAlbumPlaceholders(){
   });
 }
 
+/* LOT 6 — extrait tel quel du formulaire de création qui vivait en
+   ligne sur la page Projets (mêmes champs, même comportement), pour
+   être réutilisé depuis Artistes et Albums. submitFn/cancelFn sont les
+   noms des fonctions window.__ à appeler ; un seul de ces formulaires
+   est jamais affiché à la fois, donc réutiliser les mêmes id (#cp-*)
+   est sans risque. */
+function renderCreateProjectForm(submitFn, cancelFn){
+  return `
+    <div class="new-form">
+      <input id="cp-artist" placeholder="Nom de l’artiste" autofocus>
+      <input id="cp-name" placeholder="Nom du projet (album ou titre du morceau)">
+      <input id="cp-count" type="number" min="1" step="1" value="1" placeholder="Nombre de titres">
+      <div class="type-toggle" id="cp-type-toggle">
+        <button class="active" onclick="window.__setCreateType('album', this)">Album</button>
+        <button onclick="window.__setCreateType('liste', this)">Liste de titres</button>
+      </div>
+      <div class="tracks-hint" style="margin-bottom:8px;">Le type ne compte que si tu indiques plus d’un titre : ignoré pour un morceau seul.</div>
+      <div class="new-form-actions">
+        <button class="btn btn-ghost" onclick="window.${cancelFn}()">Annuler</button>
+        <button class="btn btn-amber" onclick="window.${submitFn}()">Créer</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderSaveBar(full){
   let html = `
     <div class="save-bar">
@@ -2074,6 +2180,7 @@ async function openArtistsView(){
   state.dashboardRows = rows;
   state.dashboardProjects = projects;
   state.artistsFilter = '';
+  state.showArtistsCreateForm = false;
   state.view = 'artists';
   state.navigationContext = {type:'artists'};
   render();
@@ -2094,11 +2201,28 @@ function backFromArtist(){
   render();
 }
 
+function renameArtistPrompt(){
+  const current = state.currentArtist || '';
+  const next = prompt('Nouveau nom de l’artiste', current);
+  if(next===null) return;
+  const trimmed = next.trim();
+  if(!trimmed) return;
+  renameArtist(current, trimmed).then(()=>openArtistView(trimmed));
+}
+
+function deleteArtistPrompt(){
+  const current = state.currentArtist || '';
+  const label = displayArtistName(current);
+  if(!confirm('Retirer l’artiste « '+label+' » ?\n\nLes albums et titres seront conservés, mais l’artiste sera retiré de ces éléments. Ils deviendront « Artiste non renseigné ».\n\nCette action ne supprime aucun contenu.')) return;
+  deleteArtist(current).then(()=>openArtistsView());
+}
+
 async function openAlbumsView(){
   const {rows, projects} = await loadDashboardData();
   state.dashboardRows = rows;
   state.dashboardProjects = projects;
   state.albumsFilters = {q:'', artist:'', type:'', etat:''};
+  state.showAlbumsCreateForm = false;
   state.view = 'albums';
   state.navigationContext = {type:'albums'};
   render();
@@ -2196,22 +2320,7 @@ function render(){
       </div>`}
     `;
     if(state.showCreateForm){
-      html += `
-        <div class="new-form">
-          <input id="cp-artist" placeholder="Nom de l’artiste" autofocus>
-          <input id="cp-name" placeholder="Nom du projet (album ou titre du morceau)">
-          <input id="cp-count" type="number" min="1" step="1" value="1" placeholder="Nombre de titres">
-          <div class="type-toggle" id="cp-type-toggle">
-            <button class="active" onclick="window.__setCreateType('album', this)">Album</button>
-            <button onclick="window.__setCreateType('liste', this)">Liste de titres</button>
-          </div>
-          <div class="tracks-hint" style="margin-bottom:8px;">Le type ne compte que si tu indiques plus d’un titre : ignoré pour un morceau seul.</div>
-          <div class="new-form-actions">
-            <button class="btn btn-ghost" onclick="window.__cancelCreateForm()">Annuler</button>
-            <button class="btn btn-amber" onclick="window.__submitCreateForm()">Créer</button>
-          </div>
-        </div>
-      `;
+      html += renderCreateProjectForm('__submitCreateForm', '__cancelCreateForm');
     }
     html += `</div>`; /* fin .content-narrow du bouton/formulaire de création */
 
@@ -2413,6 +2522,10 @@ function render(){
       <div class="rep-filters">
         <input type="search" id="artists-search" placeholder="🔎 Rechercher un artiste" value="${escapeHtml(state.artistsFilter||'')}" oninput="window.__filterArtists(this.value)">
       </div>
+      <div class="action-row">
+        <button class="btn btn-amber" onclick="window.__toggleArtistsCreateForm()">+ Créer un artiste</button>
+      </div>
+      ${state.showArtistsCreateForm ? renderCreateProjectForm('__submitArtistsCreateForm', '__cancelArtistsCreateForm') : ''}
     `;
     if(groups.length===0){
       html += `<div class="empty"><p>Aucun titre pour l’instant.</p><p>Crée un projet pour voir apparaître tes artistes.</p></div>`;
@@ -2457,6 +2570,9 @@ function render(){
     let html = `
       <div class="backrow">
         <button class="btn btn-ghost" onclick="window.__backFromArtist()">← Artistes</button>
+        <span class="spacer"></span>
+        <button class="icon-btn" onclick="window.__renameArtistPrompt()" aria-label="Renommer" title="Renommer l'artiste">✎</button>
+        <button class="icon-btn btn-danger" onclick="window.__deleteArtistPrompt()" aria-label="Retirer l'artiste" title="Retirer l'artiste (conserve albums et titres)">🗑</button>
       </div>
       <div class="rep-module-title">
         <h2>🎤 ${escapeHtml(name)}</h2>
@@ -2535,6 +2651,10 @@ function render(){
           ${ETATS.map(e=>`<option value="${e.key}" ${f.etat===e.key?'selected':''}>${e.emoji} ${e.label}</option>`).join('')}
         </select>
       </div>
+      <div class="action-row">
+        <button class="btn btn-amber" onclick="window.__toggleAlbumsCreateForm()">+ Créer un album</button>
+      </div>
+      ${state.showAlbumsCreateForm ? renderCreateProjectForm('__submitAlbumsCreateForm', '__cancelAlbumsCreateForm') : ''}
     `;
     if(state.albums.length===0){
       html += `<div class="empty"><p>Aucun album pour l’instant.</p></div>`;
@@ -2612,6 +2732,19 @@ function render(){
         <div class="stage-manage" style="border:none;padding:0 0 12px;margin-bottom:0;">
           <button class="btn btn-ghost btn-sm" onclick="window.__renameAlbum()">✎ Renommer le projet</button>
           <button class="btn btn-ghost btn-sm btn-danger" onclick="window.__deleteAlbum()">🗑 Supprimer le projet</button>
+        </div>
+        <div class="new-form" style="margin-bottom:12px;">
+          <select onchange="window.__handleAlbumArtistSelect(this.value)">
+            <option value="" ${!a.artist?'selected':''}>Artiste non renseigné</option>
+            ${allArtistNames().map(nm=>`<option value="${escapeHtml(nm)}" ${a.artist===nm?'selected':''}>${escapeHtml(nm)}</option>`).join('')}
+            <option value="__other__">Autre…</option>
+          </select>
+          ${state.albumArtistOtherMode ? `<input type="text" placeholder="Nouveau nom d’artiste" autofocus onchange="window.__submitAlbumArtistOther(this.value)">` : ''}
+          <select onchange="window.__setCurrentAlbumField('type',this.value)">
+            <option value="album" ${a.type==='album'?'selected':''}>Album</option>
+            <option value="liste" ${a.type==='liste'?'selected':''}>Liste de titres</option>
+            <option value="single" ${a.type==='single'?'selected':''}>Titre</option>
+          </select>
         </div>` : ''}
         <div class="overall" id="album-overall">
           <div class="overall-pct">…</div>
@@ -2919,6 +3052,27 @@ window.__submitCreateForm = ()=>{
   const count = document.getElementById('cp-count').value;
   createDossier(artist, name, count, pendingCreateType);
 };
+/* LOT 6 — mêmes champs, même createDossier(), déclenchés depuis Artistes
+   et Albums plutôt que la page Projets ; albumReturnTo assure un retour
+   cohérent (mécanisme du Lot 5, inchangé) vers l'écran d'origine. */
+window.__toggleArtistsCreateForm = ()=>{ state.showArtistsCreateForm = !state.showArtistsCreateForm; pendingCreateType='album'; render(); };
+window.__cancelArtistsCreateForm = ()=>{ state.showArtistsCreateForm = false; render(); };
+window.__submitArtistsCreateForm = ()=>{
+  const artist = document.getElementById('cp-artist').value;
+  const name = document.getElementById('cp-name').value;
+  const count = document.getElementById('cp-count').value;
+  state.albumReturnTo = {type:'artists'};
+  createDossier(artist, name, count, pendingCreateType);
+};
+window.__toggleAlbumsCreateForm = ()=>{ state.showAlbumsCreateForm = !state.showAlbumsCreateForm; pendingCreateType='album'; render(); };
+window.__cancelAlbumsCreateForm = ()=>{ state.showAlbumsCreateForm = false; render(); };
+window.__submitAlbumsCreateForm = ()=>{
+  const artist = document.getElementById('cp-artist').value;
+  const name = document.getElementById('cp-name').value;
+  const count = document.getElementById('cp-count').value;
+  state.albumReturnTo = {type:'albums'};
+  createDossier(artist, name, count, pendingCreateType);
+};
 window.__toggleNewForm = ()=>{ state.showNewForm = !state.showNewForm; if(state.showNewForm) state.showNewAlbumForm=false; render(); };
 window.__cancelNewForm = ()=>{ state.showNewForm = false; render(); };
 window.__submitNewForm = ()=>{
@@ -2950,6 +3104,8 @@ window.__openAlbum = openAlbum;
 window.__openArtistsView = openArtistsView;
 window.__openArtistView = (encoded)=>openArtistView(decodeURIComponent(encoded));
 window.__backFromArtist = backFromArtist;
+window.__renameArtistPrompt = renameArtistPrompt;
+window.__deleteArtistPrompt = deleteArtistPrompt;
 window.__openAlbumsView = openAlbumsView;
 window.__openAlbumFromArtist = (albumId, encodedArtist)=>openAlbumFromArtist(albumId, decodeURIComponent(encodedArtist));
 window.__openAlbumFromAlbums = openAlbumFromAlbums;
@@ -3000,7 +3156,17 @@ window.__deleteSelectedOnHome = deleteSelectedOnHome;
 window.__renameAlbumInline = renameAlbumInline;
 window.__renameSongInline = renameSongInline;
 window.__renameStandaloneArtist = renameStandaloneArtist;
-window.__toggleAlbumEditMode = ()=>{ state.albumEditMode = !state.albumEditMode; state.albumSelected = {}; state.showNewSongForm=false; if(state.albumEditMode) state.showAlbumRepertoire=false; render(); };
+window.__toggleAlbumEditMode = ()=>{ state.albumEditMode = !state.albumEditMode; state.albumSelected = {}; state.showNewSongForm=false; state.albumArtistOtherMode=false; if(state.albumEditMode) state.showAlbumRepertoire=false; render(); };
+window.__setCurrentAlbumField = async (field, value)=>{ await renameAlbumInline(state.currentAlbum.id, field, value); render(); };
+window.__handleAlbumArtistSelect = async (value)=>{
+  if(value==='__other__'){ state.albumArtistOtherMode = true; render(); return; }
+  state.albumArtistOtherMode = false;
+  await window.__setCurrentAlbumField('artist', value);
+};
+window.__submitAlbumArtistOther = async (value)=>{
+  state.albumArtistOtherMode = false;
+  await window.__setCurrentAlbumField('artist', value);
+};
 window.__toggleAlbumRepertoire = async (show)=>{
   state.showAlbumRepertoire = show;
   if(show){
