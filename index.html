@@ -367,6 +367,39 @@
   .artist-card-counts{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);margin-top:10px;}
   .cards-grid > .artist-card{margin-bottom:0;}
 
+  /* ================================================================
+     LOT 7 — Cockpit. Réutilise .rep-mcard, .rep-badge, .rep-bar,
+     .rep-counters, .dash-cols, .cards-grid, .album-card, .content-narrow :
+     aucune nouvelle identité graphique, aucun nouveau breakpoint.
+     ================================================================ */
+  .cockpit-next{
+    background:var(--surface);border:1px solid var(--amber);border-radius:var(--radius);
+    padding:16px 18px;margin-bottom:14px;
+  }
+  .cockpit-next-clear{border-color:var(--border-soft);}
+  .cockpit-next-label{
+    font-family:var(--font-display);font-size:20px;font-weight:600;line-height:1.25;
+    margin-bottom:6px;overflow-wrap:anywhere;
+  }
+  .cockpit-next-meta{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);margin-bottom:8px;}
+  .cockpit-next-reason{font-size:13px;color:var(--text-dim);margin-bottom:12px;overflow-wrap:anywhere;}
+  .cockpit-next-btn{width:100%;justify-content:center;margin-top:12px;}
+
+  .cockpit-list{display:flex;flex-direction:column;}
+  .cockpit-list .rep-mcard:last-child{margin-bottom:0;}
+  .cockpit-action-top{display:flex;align-items:flex-start;gap:8px;margin-bottom:4px;}
+  /* Contrairement à .rep-mcard-title (ellipsis sur une ligne), un libellé
+     d'action doit rester lisible en entier : il passe à la ligne. */
+  .cockpit-action-label{font-weight:600;font-size:14px;flex:1;min-width:0;overflow-wrap:anywhere;}
+  .cockpit-action-reason{font-size:12.5px;color:var(--text-dim);margin:6px 0 8px;overflow-wrap:anywhere;}
+  .cockpit-warn{color:var(--amber);}
+
+  .cockpit-prio-0{background:rgba(209,97,74,0.14);color:var(--red);}
+  .cockpit-prio-1{background:rgba(226,163,61,0.22);color:var(--amber);}
+  .cockpit-prio-2{background:rgba(79,174,156,0.14);color:var(--teal);}
+  .cockpit-prio-3{background:rgba(226,163,61,0.14);color:var(--amber);}
+  .cockpit-prio-4{background:var(--surface-2);color:var(--text-faint);border:1px solid var(--border);}
+
   #sidebar{display:none;}
   @media (min-width:1100px){
     body{display:flex;align-items:flex-start;}
@@ -576,6 +609,7 @@
 <nav id="sidebar">
   <div class="sidebar-brand">🎵 Studio Log</div>
   <button class="sidebar-link" id="sb-dashboard" onclick="window.__openDashboardView()">🏠 Tableau de bord</button>
+  <button class="sidebar-link" id="sb-cockpit" onclick="window.__openCockpitView()">🚀 Cockpit</button>
   <button class="sidebar-link" id="sb-registre" onclick="window.__openRepertoireModule()">📋 Registre</button>
   <button class="sidebar-link" id="sb-production" onclick="window.__goToProduction()">🎛 Production</button>
   <button class="sidebar-link" id="sb-artists" onclick="window.__openArtistsView()">🎤 Artistes</button>
@@ -1157,13 +1191,23 @@ function stageProgress(s){
   const done = s.items.filter(i=>i.done).length;
   return {done, total};
 }
-function currentStageLabel(p){
+/* LOT 7 — extraction stricte de currentStageLabel() : même parcours, même
+   règle (première rubrique ayant des tâches dont toutes ne sont pas faites ;
+   une rubrique vide n'est jamais « courante »). Renvoie l'objet rubrique,
+   dont le Cockpit a besoin pour sa destination (s.id) et sa raison
+   (stageProgress). currentStageLabel() reste rigoureusement identique. */
+function currentStage(p){
   const stages = p.stages || [];
   for(const s of stages){
     const {done,total} = stageProgress(s);
-    if(total>0 && done<total) return s.label;
+    if(total>0 && done<total) return s;
   }
-  return stages.length ? 'Terminé' : 'Aucune rubrique';
+  return null;
+}
+function currentStageLabel(p){
+  const s = currentStage(p);
+  if(s) return s.label;
+  return (p.stages||[]).length ? 'Terminé' : 'Aucune rubrique';
 }
 
 async function reconcileData(){
@@ -1524,6 +1568,7 @@ function backFromDetail(){
   const ctx = state.navigationContext;
   if(ctx){
     if(ctx.type==='dashboard'){ openDashboardView(); return; }
+    if(ctx.type==='cockpit'){ openCockpitView(); return; }
     if(ctx.type==='repertoire'){ openRepertoireModule(); return; }
     if(ctx.type==='artist'){ openArtistView(ctx.artistKey); return; }
     if(ctx.type==='artists'){ openArtistsView(); return; }
@@ -1578,6 +1623,7 @@ function backToListFromAlbum(){
     if(returnTo.type==='artists'){ openArtistsView(); return; }
     if(returnTo.type==='albums'){ openAlbumsView(); return; }
     if(returnTo.type==='dashboard'){ openDashboardView(); return; }
+    if(returnTo.type==='cockpit'){ openCockpitView(); return; }
   }
   state.view = 'list';
   state.navigationContext = {type:'list'};
@@ -2160,6 +2206,193 @@ function dashboardWatchlist(rows){
   return {items: candidates.slice(0,6), remaining: Math.max(0, candidates.length-6)};
 }
 
+/* ==================================================================
+   LOT 7 — COCKPIT DE PRODUCTION.
+
+   Moteur de recommandation déterministe : OBSERVE → ANALYSE → PRIORISE
+   → RECOMMANDE → NAVIGUE. Il n'écrit jamais. Aucune donnée persistée,
+   aucune nouvelle clé de stockage : tout est recalculé à l'ouverture à
+   partir de loadDashboardData(), déjà utilisé par le Dashboard et les
+   vues Artistes/Albums.
+
+   Règle héritée du LOT 1, non négociable ici : l'état administratif est
+   toujours choisi à la main, jamais déduit de la progression. Le Cockpit
+   peut donc SIGNALER un écart état/progression, jamais PRESCRIRE un
+   changement d'état.
+   ================================================================== */
+
+const COCKPIT_ALBUM_NEAR_DONE = 80;  /* seuil « album presque terminé », en % */
+const COCKPIT_MAX_ACTIONS = 8;       /* plafond de « À faire maintenant » */
+
+/* Libellés des 5 niveaux de priorité, indexés par action.priority. */
+const COCKPIT_PRIORITIES = [
+  {emoji:'🔴', label:'Bloqué'},
+  {emoji:'🟠', label:'À valider'},
+  {emoji:'🟣', label:'Finalisation'},
+  {emoji:'🟡', label:'Production'},
+  {emoji:'🟢', label:'Complétion'}
+];
+
+/* Une action par titre au maximum : la première règle applicable gagne, les
+   suivantes ne sont jamais évaluées. La déduplication est donc structurelle —
+   « terminer la tâche », « terminer l'étape » et « finaliser la production »
+   ne peuvent pas coexister puisqu'elles naîtraient du même titre.
+
+   P0 bloqué · P1 à valider · P2 finalisation · P3 production · P4 complétion.
+   Départage à priorité égale (§8) : progression décroissante, puis tâches
+   restantes croissantes, puis position de la rubrique décroissante — une
+   rubrique tardive (mastering) est plus proche de la sortie qu'une rubrique
+   précoce (pré-production). Aucun score opaque. */
+function computeProductionActions(rows, projects){
+  const actions = [];
+  rows.forEach((r, i)=>{
+    const p = projects[i];
+    if(!p) return;
+    const stage = currentStage(p);
+    const sp = stage ? stageProgress(stage) : null;
+    const base = {
+      titleId: r.id,
+      title: r.title,
+      artist: r.artist || '',
+      album: r.album || '',
+      albumId: r.albumId || null,
+      stageId: stage ? stage.id : null,
+      stageLabel: stage ? stage.label : '',
+      progress: r.progress,
+      /* nécessaires au départage §8, jamais affichés tels quels */
+      remaining: sp ? (sp.total - sp.done) : 0,
+      stageIndex: stage ? (p.stages||[]).indexOf(stage) : -1
+    };
+
+    /* P0 — bloqué. On affiche la raison saisie ; on ne propose jamais de
+       débloquer à la place de l'utilisateur. */
+    if(r.etat === 'bloque'){
+      actions.push(Object.assign({}, base, {
+        priority: 0, kind: 'unblock',
+        label: 'Débloquer « ' + r.title + ' »',
+        reason: r.blockReason ? r.blockReason : 'Raison non précisée'
+      }));
+      return;
+    }
+
+    /* P1 — validation attendue. Le bouton ouvre le titre : le Cockpit ne
+       coche jamais la validation lui-même. */
+    if(r.etat === 'avalider' || (r.progress === 100 && !r.validated)){
+      actions.push(Object.assign({}, base, {
+        priority: 1, kind: 'validate',
+        label: 'Valider « ' + r.title + ' »',
+        reason: r.etat === 'avalider'
+          ? 'État « À valider » — progression ' + r.progress + ' %'
+          : 'Production terminée à 100 %, validation non cochée'
+      }));
+      return;
+    }
+
+    /* P2 — finalisation en cours sur une rubrique précise. */
+    if(r.etat === 'finalisation' && stage){
+      actions.push(Object.assign({}, base, {
+        priority: 2, kind: 'complete_stage',
+        label: 'Finaliser ' + stage.label + ' — ' + r.title,
+        reason: sp.done + '/' + sp.total + ' tâche' + (sp.total!==1?'s':'') + ' terminée' + (sp.total!==1?'s':'')
+      }));
+      return;
+    }
+
+    /* P3 — production courante. Une rubrique sans tâche n'est jamais
+       « courante » (currentStage l'ignore), donc ne produit pas d'action. */
+    if((r.etat === 'encours' || r.etat === 'aproduire') && stage){
+      actions.push(Object.assign({}, base, {
+        priority: 3, kind: 'complete_stage',
+        label: (r.progress === 0 ? 'Démarrer ' : 'Avancer ') + stage.label + ' — ' + r.title,
+        reason: sp.done + '/' + sp.total + ' tâche' + (sp.total!==1?'s':'') + ' terminée' + (sp.total!==1?'s':'')
+      }));
+      return;
+    }
+
+    /* P4 — complétion documentaire, uniquement si rien de plus important.
+       Regroupée en UNE action : le Cockpit reste un outil de production,
+       pas une checklist administrative. */
+    const missing = [];
+    if(!r.repNote) missing.push('note');
+    if(!r.meter) missing.push('mesure');
+    if(!r.bpm) missing.push('BPM');
+    if(stage && !stage.objectif) missing.push('objectif de « ' + stage.label + ' »');
+    if(missing.length){
+      actions.push(Object.assign({}, base, {
+        priority: 4, kind: 'complete_info',
+        label: 'Compléter « ' + r.title + ' »',
+        reason: 'Manquant : ' + missing.join(', ')
+      }));
+    }
+  });
+
+  actions.sort((a,b)=>
+    a.priority - b.priority
+    || b.progress - a.progress
+    || a.remaining - b.remaining
+    || b.stageIndex - a.stageIndex
+  );
+  return actions;
+}
+
+/* Écarts entre état déclaré, progression réelle et validation. Signalés
+   tels quels — aucun changement d'état n'est suggéré (règle LOT 1). */
+function computeInconsistencies(rows){
+  const out = [];
+  rows.forEach(r=>{
+    let message = null;
+    if(r.etat === 'termine' && r.progress < 100){
+      message = 'État « Terminé » mais progression ' + r.progress + ' %';
+    } else if(r.validated && r.progress < 100){
+      message = 'Titre validé mais progression ' + r.progress + ' %';
+    } else if(r.etat === 'aproduire' && r.progress > 0){
+      message = 'État « À produire » mais production déjà commencée (' + r.progress + ' %)';
+    }
+    if(message){
+      out.push({
+        titleId: r.id, title: r.title,
+        artist: r.artist || '', album: r.album || '', albumId: r.albumId || null,
+        message
+      });
+    }
+  });
+  return out;
+}
+
+/* Albums au-dessus du seuil. computeAlbumProgress() gère déjà le 0/0
+   (pct = 0) ; le garde-fou total>0 exclut en plus les albums sans titre
+   de cette liste, qui n'a de sens que pour un album ayant du contenu. */
+function cockpitNearDoneAlbums(projects){
+  const byAlbum = groupProjectsByAlbum(projects);
+  return state.albums
+    .map(meta=>({meta, songs: byAlbum[meta.id] || []}))
+    .map(x=>Object.assign({}, x, {ap: computeAlbumProgress(x.songs)}))
+    .filter(x=>x.ap.total > 0 && x.ap.pct >= COCKPIT_ALBUM_NEAR_DONE)
+    .sort((a,b)=>b.ap.pct - a.ap.pct);
+}
+
+/* Carte d'action, partagée par « À faire maintenant », « Bloqués » et
+   « À valider » — une seule écriture, donc trois sections qui ne peuvent
+   pas diverger. Le clic ouvre le contexte, il ne modifie rien. */
+function cockpitActionCardHTML(a){
+  const pr = COCKPIT_PRIORITIES[a.priority] || COCKPIT_PRIORITIES[4];
+  const context = a.albumId
+    ? `${escapeHtml(a.artist||'—')} · ${escapeHtml(a.album||'—')}`
+    : (a.artist ? `${escapeHtml(a.artist)} · Sans album` : 'Sans album');
+  const stagePart = a.stageLabel ? ' · ' + escapeHtml(a.stageLabel) : '';
+  return `
+    <div class="rep-mcard cockpit-action" onclick="window.__openCockpitAction('${a.titleId}',${a.stageId ? `'${a.stageId}'` : 'null'})">
+      <div class="cockpit-action-top">
+        <span class="cockpit-action-label">${escapeHtml(a.label)}</span>
+        <span class="rep-badge cockpit-prio-${a.priority}">${pr.emoji} ${pr.label}</span>
+      </div>
+      <div class="rep-mcard-context">${context}${stagePart}</div>
+      <div class="cockpit-action-reason">${escapeHtml(a.reason)}</div>
+      <div class="rep-mcard-bar"><div class="rep-bar"><i style="width:${a.progress}%"></i></div><span class="rep-bar-pct">${a.progress}%</span></div>
+    </div>
+  `;
+}
+
 async function openDashboardView(){
   const {rows, projects} = await loadDashboardData();
   state.dashboardRows = rows;
@@ -2167,6 +2400,30 @@ async function openDashboardView(){
   state.view = 'dashboard';
   state.navigationContext = {type:'dashboard'};
   render();
+}
+
+/* LOT 7 — Cockpit. Même substrat que le Dashboard : rien de neuf à charger,
+   les actions sont recalculées à chaque ouverture (donc une action portant
+   sur un titre supprimé disparaît d'elle-même, sans invalidation à gérer). */
+async function openCockpitView(){
+  const {rows, projects} = await loadDashboardData();
+  state.dashboardRows = rows;
+  state.dashboardProjects = projects;
+  state.view = 'cockpit';
+  state.navigationContext = {type:'cockpit'};
+  render();
+}
+
+/* Ouvre le contexte exact d'une action. openStageView() lit
+   state.currentProject : il faut donc charger le titre d'abord. Aucune de
+   ces deux fonctions n'est modifiée, et ni l'une ni l'autre ne touche
+   navigationContext — le retour vers le Cockpit reste donc valide. */
+async function openCockpitAction(titleId, stageId){
+  await openProject(titleId);
+  if(!stageId) return;
+  if(state.currentProject && state.currentProject.id === titleId && getStage(state.currentProject, stageId)){
+    openStageView(stageId);
+  }
 }
 
 /* ==================================================================
@@ -2243,6 +2500,10 @@ function openAlbumFromDashboard(albumId){
   state.albumReturnTo = {type:'dashboard'};
   openAlbum(albumId);
 }
+function openAlbumFromCockpit(albumId){
+  state.albumReturnTo = {type:'cockpit'};
+  openAlbum(albumId);
+}
 
 function filterArtists(value){
   state.artistsFilter = value;
@@ -2268,6 +2529,7 @@ function filterAlbums(key, value){
 function updateSidebarState(){
   const active = {
     'sb-dashboard': state.view==='dashboard',
+    'sb-cockpit': state.view==='cockpit',
     'sb-registre': state.view==='repertoire',
     'sb-production': state.view==='detail' || state.view==='stage',
     'sb-artists': state.view==='artists' || state.view==='artist',
@@ -2307,6 +2569,7 @@ function render(){
       <div class="topbar">
         <div class="brand"><h1>Studio Log</h1><span>${state.projects.length} titre${state.projects.length!==1?'s':''}</span></div>
         <button class="icon-btn" onclick="window.__openDashboardView()" aria-label="Tableau de bord" title="Tableau de bord">📊</button>
+        ${hasContent ? `<button class="icon-btn" onclick="window.__openCockpitView()" aria-label="Cockpit" title="Cockpit">🚀</button>` : ''}
         ${hasContent ? `<button class="icon-btn" onclick="window.__openRepertoireModule()" aria-label="Registre" title="Registre">📋</button>` : ''}
         ${hasContent ? `<button class="icon-btn" onclick="window.__openArtistsView()" aria-label="Artistes" title="Artistes">🎤</button>` : ''}
         ${hasContent ? `<button class="icon-btn" onclick="window.__openAlbumsView()" aria-label="Albums" title="Albums">💿</button>` : ''}
@@ -2502,8 +2765,151 @@ function render(){
     }
     html += `
       <div class="dash-access-row">
+        <button class="btn btn-amber" onclick="window.__openCockpitView()">🚀 Ouvrir le Cockpit</button>
         <button class="btn" onclick="window.__back()">Voir tous les projets</button>
         <button class="btn" onclick="window.__openRepertoireModule()">Voir le Registre</button>
+      </div>
+    `;
+    app.innerHTML = html;
+  } else if(state.view==='cockpit'){
+    /* LOT 7 — vue opérationnelle. Lecture seule : chaque bouton ouvre un
+       écran existant, aucun ne modifie de donnée. Complémentaire du
+       Dashboard (synthétique/passif), qui reste inchangé. */
+    const rows = state.dashboardRows || [];
+    const projects = state.dashboardProjects || [];
+    const actions = computeProductionActions(rows, projects);
+    const inconsistencies = computeInconsistencies(rows);
+    const blocked = actions.filter(a=>a.priority===0);
+    const toValidate = actions.filter(a=>a.priority===1);
+    const nearDone = cockpitNearDoneAlbums(projects);
+    const next = actions[0] || null;
+
+    let html = `
+      <div class="rep-module-title">
+        <h2>🚀 Cockpit de production</h2>
+        <div class="rep-module-sub">Recommandations calculées à partir de ton catalogue — le Cockpit ne modifie rien, il t’emmène au bon endroit.</div>
+      </div>
+    `;
+
+    if(rows.length === 0){
+      html += `<div class="empty"><p>Bienvenue dans ton Cockpit.</p><p>Aucun titre à piloter pour l’instant — crée un projet pour démarrer.</p></div>`;
+    } else {
+      /* A — Prochaine action. .content-narrow : une seule ligne de texte
+         large serait illisible à 1180px. */
+      html += `<div class="content-narrow">`;
+      if(next){
+        const pr = COCKPIT_PRIORITIES[next.priority] || COCKPIT_PRIORITIES[4];
+        const ctx = next.albumId
+          ? `${escapeHtml(next.artist||'—')} · ${escapeHtml(next.album||'—')}`
+          : (next.artist ? `${escapeHtml(next.artist)} · Sans album` : 'Sans album');
+        html += `
+          <div class="cockpit-next">
+            <div class="section-label">🎯 Prochaine action</div>
+            <div class="cockpit-next-label">${escapeHtml(next.label)}</div>
+            <div class="cockpit-next-meta">${pr.emoji} ${pr.label} · ${ctx}${next.stageLabel ? ' · ' + escapeHtml(next.stageLabel) : ''}</div>
+            <div class="cockpit-next-reason">${escapeHtml(next.reason)}</div>
+            <div class="rep-mcard-bar"><div class="rep-bar"><i style="width:${next.progress}%"></i></div><span class="rep-bar-pct">${next.progress}%</span></div>
+            <button class="btn btn-amber cockpit-next-btn" onclick="window.__openCockpitAction('${next.titleId}',${next.stageId ? `'${next.stageId}'` : 'null'})">Ouvrir le contexte</button>
+          </div>
+        `;
+      } else {
+        html += `
+          <div class="cockpit-next cockpit-next-clear">
+            <div class="cockpit-next-label">✅ Tout est à jour</div>
+            <div class="cockpit-next-reason">Aucune action prioritaire n’est actuellement nécessaire.</div>
+          </div>
+        `;
+      }
+      html += `</div>`;
+
+      html += `
+        <div class="rep-counters dash-stats">
+          <div><b>${actions.length}</b><span>Actions</span></div>
+          <div class="rep-count-bloque"><b>${blocked.length}</b><span>Bloqués</span></div>
+          <div class="dash-count-avalider"><b>${toValidate.length}</b><span>À valider</span></div>
+          <div><b>${nearDone.length}</b><span>Finalisables</span></div>
+          <div><b>${inconsistencies.length}</b><span>Incohérences</span></div>
+        </div>
+      `;
+
+      /* B — À faire maintenant */
+      const shortlist = actions.slice(0, COCKPIT_MAX_ACTIONS);
+      const restant = Math.max(0, actions.length - shortlist.length);
+      html += `<div class="section-label">🔥 À faire maintenant</div>`;
+      html += shortlist.length === 0
+        ? `<div class="empty-inline">Aucune action en attente.</div>`
+        : `<div class="cockpit-list">` + shortlist.map(cockpitActionCardHTML).join('') + `</div>`;
+      if(restant > 0){
+        html += `<div class="empty-inline">+ ${restant} autre${restant!==1?'s':''} action${restant!==1?'s':''} de priorité inférieure.</div>`;
+      }
+
+      /* C + D — deux colonnes à partir de 760px, réutilise .dash-cols */
+      html += `
+        <div class="dash-cols">
+          <div>
+            <div class="section-label">🔴 Titres bloqués</div>
+            ${blocked.length === 0
+              ? `<div class="empty-inline">Aucun titre bloqué.</div>`
+              : `<div class="cockpit-list">` + blocked.map(cockpitActionCardHTML).join('') + `</div>`}
+          </div>
+          <div>
+            <div class="section-label">🟠 À valider</div>
+            ${toValidate.length === 0
+              ? `<div class="empty-inline">Aucune validation en attente.</div>`
+              : `<div class="cockpit-list">` + toValidate.map(cockpitActionCardHTML).join('') + `</div>`}
+          </div>
+        </div>
+      `;
+
+      /* E — albums presque terminés */
+      html += `<div class="section-label">💿 Albums presque terminés</div>`;
+      html += nearDone.length === 0
+        ? `<div class="empty-inline">Aucun album au-dessus de ${COCKPIT_ALBUM_NEAR_DONE} %.</div>`
+        : `<div class="cards-grid">` + nearDone.map(x=>{
+            const meta = x.meta, ap = x.ap;
+            const badgeClass = meta.type==='liste' ? 'type-liste' : (meta.type==='single' ? 'type-single' : 'type-album');
+            const badgeLabel = meta.type==='liste' ? 'Liste de titres' : (meta.type==='single' ? 'Titre' : 'Album');
+            const displayName = meta.artist ? `${escapeHtml(meta.artist)} — ${escapeHtml(meta.name)}` : escapeHtml(meta.name);
+            return `
+              <div class="album-card" onclick="window.__openAlbumFromCockpit('${meta.id}')">
+                <div class="pc-top">
+                  <div>
+                    <span class="album-badge ${badgeClass}">${badgeLabel}</span>
+                    <div class="pc-title" style="margin-top:6px;">${displayName}</div>
+                    <div class="album-count">${x.songs.length} titre${x.songs.length!==1?'s':''} · ${ap.done}/${ap.total} tâche${ap.total!==1?'s':''}</div>
+                  </div>
+                  <div class="pc-pct">${ap.pct}%</div>
+                </div>
+                ${renderVU(ap.pct)}
+              </div>
+            `;
+          }).join('') + `</div>`;
+
+      /* F — incohérences. On signale l'écart, on ne prescrit jamais d'état
+         (règle LOT 1 : l'état est toujours choisi à la main). */
+      html += `<div class="section-label">⚠️ Incohérences signalées</div>`;
+      html += inconsistencies.length === 0
+        ? `<div class="empty-inline">Aucune incohérence entre état, progression et validation.</div>`
+        : `<div class="cockpit-list">` + inconsistencies.map(x=>{
+            const ctx = x.albumId
+              ? `${escapeHtml(x.artist||'—')} · ${escapeHtml(x.album||'—')}`
+              : (x.artist ? `${escapeHtml(x.artist)} · Sans album` : 'Sans album');
+            return `
+              <div class="rep-mcard cockpit-action" onclick="window.__openCockpitAction('${x.titleId}',null)">
+                <div class="cockpit-action-top">
+                  <span class="cockpit-action-label">${escapeHtml(x.title)}</span>
+                </div>
+                <div class="rep-mcard-context">${ctx}</div>
+                <div class="cockpit-action-reason cockpit-warn">⚠️ ${escapeHtml(x.message)}</div>
+              </div>
+            `;
+          }).join('') + `</div>`;
+    }
+
+    html += `
+      <div class="dash-access-row">
+        <button class="btn" onclick="window.__openDashboardView()">📊 Tableau de bord</button>
+        <button class="btn" onclick="window.__openRepertoireModule()">📋 Registre</button>
       </div>
     `;
     app.innerHTML = html;
@@ -3110,6 +3516,9 @@ window.__openAlbumsView = openAlbumsView;
 window.__openAlbumFromArtist = (albumId, encodedArtist)=>openAlbumFromArtist(albumId, decodeURIComponent(encodedArtist));
 window.__openAlbumFromAlbums = openAlbumFromAlbums;
 window.__openAlbumFromDashboard = openAlbumFromDashboard;
+window.__openCockpitView = openCockpitView;
+window.__openCockpitAction = openCockpitAction;
+window.__openAlbumFromCockpit = openAlbumFromCockpit;
 window.__filterArtists = filterArtists;
 window.__filterAlbums = filterAlbums;
 window.__backFromDetail = backFromDetail;
