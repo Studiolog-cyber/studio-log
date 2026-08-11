@@ -163,9 +163,15 @@
   .type-toggle button{flex:1;background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);border-radius:7px;padding:8px;font-size:12.5px;}
   .type-toggle button.active{border-color:var(--amber);color:var(--amber);background:rgba(226,163,61,0.08);}
 
-  /* ---- Répertoire : fiche par morceau (mesure/BPM/état/validation/note) ---- */
+  /* ---- Registre : fiche par morceau (mesure/BPM/état/validation/note) ---- */
   .rep-fields{display:flex;gap:10px;margin-bottom:10px;}
-  .rep-fields input{flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--border);
+  /* LOT 8A — étiquette persistante : le placeholder seul disparaissait à la
+     saisie, laissant « 4/4 » et « 114 » sans identification. Même style que
+     .tracks-title, aucun nouveau système visuel. */
+  .field-label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;
+    font-family:var(--font-mono);font-size:10px;color:var(--text-faint);
+    text-transform:uppercase;letter-spacing:.05em;}
+  .rep-fields input{width:100%;min-width:0;background:var(--surface-2);border:1px solid var(--border);
     color:var(--text);border-radius:7px;padding:8px 10px;font-size:13px;font-family:var(--font-mono);}
 
   .etat-toggle{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
@@ -400,6 +406,29 @@
   .cockpit-prio-3{background:rgba(226,163,61,0.14);color:var(--amber);}
   .cockpit-prio-4{background:var(--surface-2);color:var(--text-faint);border:1px solid var(--border);}
 
+  /* ================================================================
+     LOT 8A — finition avant release.
+
+     Survol des cartes cliquables : elles n'avaient que :active
+     (retour tactile), donc rien n'indiquait leur interactivité à la
+     souris. @media (hover:hover) est une requête de CARACTÉRISTIQUE,
+     pas de largeur : aucun troisième point de rupture n'est introduit,
+     et le survol ne « colle » pas sur écran tactile. Même effet que
+     .sidebar-link/.rep-table tbody tr, déjà en place.
+     ================================================================ */
+  @media (hover:hover){
+    .project-card:hover,.album-card:hover,.artist-card:hover,
+    .rep-mcard:hover,.stage-card:hover{
+      background:var(--surface-2);border-color:var(--border);
+    }
+  }
+
+  /* Focus clavier : les deux seules règles :focus existantes
+     supprimaient l'anneau sans le remplacer. :focus-visible ne se
+     déclenche pas au clic souris — le comportement souris est donc
+     inchangé, seul le parcours clavier gagne un repère net. */
+  :focus-visible{outline:2px solid var(--amber);outline-offset:2px;}
+
   #sidebar{display:none;}
   @media (min-width:1100px){
     body{display:flex;align-items:flex-start;}
@@ -441,6 +470,11 @@
     font-size:13px;padding:2px 0;width:100%;margin-top:2px;
   }
   .detail-head input.artist-input:focus{outline:none;}
+  /* LOT 8A — doit être déclaré APRÈS les deux règles :focus ci-dessus :
+     à spécificité égale, c'est l'ordre de déclaration qui tranche, et
+     l'anneau serait sinon annulé par leur outline:none au clavier. */
+  .detail-head input.title-input:focus-visible,
+  .detail-head input.artist-input:focus-visible{outline:2px solid var(--amber);outline-offset:2px;}
 
   .overall{display:flex;align-items:center;gap:10px;margin:12px 0 4px;}
   .overall-pct{font-family:var(--font-mono);font-size:14px;color:var(--amber);min-width:40px;}
@@ -899,7 +933,7 @@ async function saveNow(){
   ok = await saveIndex(state.projects) && ok;
   ok = await saveAlbumsIndex(state.albums) && ok;
   if(Store.mode==='memory'){
-    alert('La sauvegarde automatique n’est pas disponible ici.\n\nUtilise « Exporter une sauvegarde » pour conserver ton travail dans un fichier.');
+    alert('L’enregistrement automatique n’est pas disponible ici.\n\nUtilise « Exporter une sauvegarde » pour conserver ton travail dans un fichier.');
   } else if(ok){
     setSaveStatus('ok','✓ Enregistré '+nowHM());
   }
@@ -1263,12 +1297,14 @@ async function init(){
   state.projects = await loadIndex();
   state.albums = await loadAlbumsIndex();
   await reconcileData();
+  /* LOT 8A — vocabulaire unifié : « enregistrer » désigne la persistance
+     locale (bouton, statut, auto), « sauvegarde » le fichier JSON exporté. */
   if(Store.mode==='memory'){
-    setSaveStatus('warn','⚠ Non sauvegardé — exporte ta sauvegarde');
+    setSaveStatus('warn','⚠ Non enregistré — exporte une sauvegarde');
   } else if(Store.mode==='local'){
-    setSaveStatus('ok','✓ Sauvegarde auto (cet appareil)');
+    setSaveStatus('ok','✓ Enregistrement auto (cet appareil)');
   } else {
-    setSaveStatus('ok','✓ Sauvegarde auto activée');
+    setSaveStatus('ok','✓ Enregistrement auto activé');
   }
   render();
 }
@@ -2117,7 +2153,7 @@ function renderSaveBar(full){
   let html = `
     <div class="save-bar">
       <span class="save-chip ${saveStatus.kind}" id="save-chip">${escapeHtml(saveStatus.text)}</span>
-      <button class="btn" onclick="window.__saveNow()">💾 Sauvegarder</button>
+      <button class="btn" onclick="window.__saveNow()">💾 Enregistrer</button>
       ${full ? `
         <button class="btn" onclick="window.__exportBackup()">⬇ Exporter</button>
         <button class="btn" onclick="window.__triggerImport()">⬆ Restaurer</button>
@@ -2125,7 +2161,7 @@ function renderSaveBar(full){
     </div>
   `;
   if(full && Store.mode==='memory'){
-    html += `<div class="save-warning">La sauvegarde automatique ne fonctionne pas dans cet environnement. Ton travail sera perdu à la fermeture : utilise « Exporter » régulièrement pour conserver un fichier de sauvegarde, et « Restaurer » pour le recharger.</div>`;
+    html += `<div class="save-warning">L’enregistrement automatique ne fonctionne pas dans cet environnement. Ton travail sera perdu à la fermeture : utilise « Exporter » régulièrement pour conserver un fichier de sauvegarde, et « Restaurer » pour le recharger.</div>`;
   }
   return html;
 }
@@ -2666,7 +2702,7 @@ function render(){
     let html = `
       <div class="rep-module-title">
         <h2>Tableau de bord</h2>
-        <div class="rep-module-sub">Vue d'ensemble du catalogue — cliquer un album ou un titre ouvre sa fiche existante.</div>
+        <div class="rep-module-sub">Vue synthétique de l’état du catalogue. Pour savoir sur quoi travailler maintenant, ouvre le Cockpit.</div>
       </div>
     `;
     if(isEmpty){
@@ -2787,7 +2823,7 @@ function render(){
     let html = `
       <div class="rep-module-title">
         <h2>🚀 Cockpit de production</h2>
-        <div class="rep-module-sub">Recommandations calculées à partir de ton catalogue — le Cockpit ne modifie rien, il t’emmène au bon endroit.</div>
+        <div class="rep-module-sub">Centre de travail : tes prochaines actions, priorisées. Le Cockpit ne modifie rien, il t’emmène au bon endroit.</div>
       </div>
     `;
 
@@ -2832,12 +2868,16 @@ function render(){
         </div>
       `;
 
-      /* B — À faire maintenant */
-      const shortlist = actions.slice(0, COCKPIT_MAX_ACTIONS);
-      const restant = Math.max(0, actions.length - shortlist.length);
-      html += `<div class="section-label">🔥 À faire maintenant</div>`;
+      /* B — À faire maintenant. LOT 8A : la liste démarre à l'indice 1,
+         actions[0] étant déjà mise en avant par « Prochaine action » —
+         purement présentationnel, computeProductionActions() et son
+         ordre P0→P4 sont inchangés. */
+      const suite = actions.slice(1);
+      const shortlist = suite.slice(0, COCKPIT_MAX_ACTIONS);
+      const restant = Math.max(0, suite.length - shortlist.length);
+      html += `<div class="section-label">🔥 À faire ensuite</div>`;
       html += shortlist.length === 0
-        ? `<div class="empty-inline">Aucune action en attente.</div>`
+        ? `<div class="empty-inline">Aucune autre action en attente.</div>`
         : `<div class="cockpit-list">` + shortlist.map(cockpitActionCardHTML).join('') + `</div>`;
       if(restant > 0){
         html += `<div class="empty-inline">+ ${restant} autre${restant!==1?'s':''} action${restant!==1?'s':''} de priorité inférieure.</div>`;
@@ -3284,10 +3324,14 @@ function render(){
         </div>
       </div>
       <div class="tracks-card">
-        <div class="tracks-title">Répertoire</div>
+        <div class="tracks-title">Registre</div>
         <div class="rep-fields">
-          <input type="text" placeholder="Mesure (ex : 4/4)" value="${escapeHtml(p.meter||'')}" onchange="window.__updateField('meter', this.value)">
-          <input type="number" inputmode="numeric" placeholder="BPM" value="${escapeHtml(String(p.bpm||''))}" onchange="window.__updateField('bpm', this.value)">
+          <label class="field-label">Mesure
+            <input type="text" placeholder="ex : 4/4" value="${escapeHtml(p.meter||'')}" onchange="window.__updateField('meter', this.value)">
+          </label>
+          <label class="field-label">BPM
+            <input type="number" inputmode="numeric" placeholder="ex : 120" value="${escapeHtml(String(p.bpm||''))}" onchange="window.__updateField('bpm', this.value)">
+          </label>
         </div>
         <div class="etat-toggle">
           ${ETATS.map(s=>`<button class="${p.etat===s.key?'active':''} etat-${s.key}" onclick="window.__setEtat('${s.key}')">${s.emoji} ${s.label}</button>`).join('')}
